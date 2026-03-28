@@ -1,0 +1,775 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>静思日记</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --glass: rgba(255,252,245,0.22);
+  --glass-border: rgba(255,255,255,0.38);
+  --gold: #c8a96e; --gold2: #e8c98a;
+  --text: #2c2820; --text-muted: #7a7060;
+  --white: #fdfaf4;
+  --card-bg: rgba(255,252,245,0.72);
+  --sidebar-bg: rgba(255,252,245,0.55);
+  --serif: 'Noto Serif SC', serif;
+  --sans: 'Noto Sans SC', sans-serif;
+  --shadow: 0 8px 40px rgba(80,60,20,0.18);
+  --shadow-sm: 0 2px 16px rgba(80,60,20,0.10);
+}
+[data-theme="dark"] {
+  --glass: rgba(20,16,10,0.45);
+  --glass-border: rgba(255,255,255,0.12);
+  --text: #f0ead8; --text-muted: #a09070;
+  --white: #1a1610;
+  --card-bg: rgba(20,16,10,0.72);
+  --sidebar-bg: rgba(20,16,10,0.65);
+  --shadow: 0 8px 40px rgba(0,0,0,0.5);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--sans); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+#bg-layer {
+  position: fixed; inset: 0; z-index: 0;
+  background: radial-gradient(ellipse at 30% 60%, rgba(180,210,170,0.55) 0%, transparent 55%),
+    radial-gradient(ellipse at 80% 20%, rgba(255,230,180,0.6) 0%, transparent 50%),
+    linear-gradient(160deg, #f5edd8 0%, #ddebd4 40%, #c8dfc0 70%, #b8d4ae 100%);
+}
+#bg-image { position: fixed; inset: 0; z-index: 0; background-size: cover; background-position: center; opacity: 0; transition: opacity 0.8s; }
+#bg-image.loaded { opacity: 1; }
+.mountains { position: fixed; bottom: 0; left: 0; right: 0; z-index: 1; pointer-events: none; opacity: 0.35; }
+.site-overlay { position: fixed; inset: 0; z-index: 1; background: rgba(255,252,245,0.18); pointer-events: none; transition: background 0.4s; }
+[data-theme="dark"] .site-overlay { background: rgba(10,8,6,0.38); }
+
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 3.5rem; height: 68px;
+  background: var(--glass); backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--glass-border); transition: all 0.3s;
+}
+.nav-logo { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; color: var(--text); text-decoration: none; letter-spacing: 0.08em; }
+.nav-logo span { color: var(--gold); }
+.nav-menu { display: flex; gap: 2.2rem; list-style: none; }
+.nav-menu a { font-size: 0.85rem; color: var(--text); text-decoration: none; opacity: 0.8; transition: all 0.2s; position: relative; letter-spacing: 0.08em; }
+.nav-menu a::after { content: ''; position: absolute; bottom: -3px; left: 0; right: 0; height: 1px; background: var(--gold); transform: scaleX(0); transition: transform 0.3s; }
+.nav-menu a:hover { opacity: 1; color: var(--gold); }
+.nav-menu a:hover::after { transform: scaleX(1); }
+.nav-right { display: flex; align-items: center; gap: 0.8rem; }
+.theme-btn { width: 38px; height: 38px; border-radius: 50%; background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1rem; transition: all 0.2s; }
+.theme-btn:hover { background: rgba(200,169,110,0.25); border-color: var(--gold); }
+.change-bg-btn { display: flex; align-items: center; gap: 0.45rem; padding: 0.45rem 1rem; background: linear-gradient(135deg, rgba(200,169,110,0.85), rgba(232,201,138,0.75)); border: 1px solid var(--gold2); border-radius: 20px; color: #1a1400; font-size: 0.78rem; font-weight: 500; cursor: pointer; backdrop-filter: blur(10px); box-shadow: 0 2px 16px rgba(200,169,110,0.4); transition: all 0.25s; white-space: nowrap; letter-spacing: 0.06em; }
+.change-bg-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 24px rgba(200,169,110,0.55); }
+
+.hero { position: relative; z-index: 2; min-height: 100vh; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 2rem; flex-direction: column; }
+.hero-badge { font-size: 0.72rem; letter-spacing: 0.22em; color: var(--gold); margin-bottom: 1.6rem; opacity: 0; animation: fadeUp 0.8s 0.3s forwards; }
+.hero h1 { font-family: var(--serif); font-size: clamp(3rem, 8vw, 7rem); font-weight: 600; line-height: 1.15; color: var(--text); text-shadow: 0 2px 40px rgba(255,255,255,0.6); margin-bottom: 1.2rem; opacity: 0; animation: fadeUp 0.9s 0.5s forwards; }
+.hero h1 em { font-weight: 300; color: var(--text-muted); font-style: normal; }
+.hero-sub { font-family: var(--serif); font-size: clamp(1rem, 2vw, 1.3rem); font-weight: 300; color: var(--text-muted); letter-spacing: 0.15em; margin-bottom: 3rem; opacity: 0; animation: fadeUp 0.9s 0.7s forwards; }
+.hero-cta { display: inline-flex; align-items: center; gap: 0.6rem; padding: 0.9rem 2.6rem; background: linear-gradient(135deg, rgba(200,169,110,0.9), rgba(180,140,80,0.9)); color: #fff; font-size: 0.9rem; font-weight: 500; letter-spacing: 0.12em; border-radius: 30px; text-decoration: none; border: 1px solid var(--gold2); box-shadow: 0 0 30px rgba(200,169,110,0.5); transition: all 0.3s; opacity: 0; animation: fadeUp 0.9s 0.9s forwards; }
+.hero-cta:hover { transform: translateY(-2px); box-shadow: 0 0 50px rgba(200,169,110,0.7); }
+
+.main-wrap { position: relative; z-index: 2; max-width: 1280px; margin: 0 auto; padding: 5rem 2.5rem 4rem; display: grid; grid-template-columns: 1fr 320px; gap: 3rem; }
+
+.cards-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 2rem; }
+.cards-header h2 { font-family: var(--serif); font-size: 1.5rem; font-weight: 600; letter-spacing: 0.06em; }
+.tag-filter { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1.5rem; }
+.filter-tag { padding: 0.3rem 0.9rem; background: rgba(200,169,110,0.1); border: 1px solid rgba(200,169,110,0.25); border-radius: 20px; font-size: 0.72rem; color: var(--text-muted); cursor: pointer; transition: all 0.2s; letter-spacing: 0.06em; }
+.filter-tag.active, .filter-tag:hover { background: rgba(200,169,110,0.25); color: var(--gold); border-color: var(--gold); }
+
+.masonry { columns: 2; column-gap: 1.6rem; }
+.card { break-inside: avoid; background: var(--card-bg); backdrop-filter: blur(16px) saturate(150%); border: 1px solid var(--glass-border); border-radius: 16px; overflow: hidden; margin-bottom: 1.6rem; box-shadow: var(--shadow-sm); transition: transform 0.3s, box-shadow 0.3s; cursor: pointer; text-decoration: none; display: block; color: inherit; will-change: transform; }
+.card:hover { transform: translateY(-5px) scale(1.01); box-shadow: var(--shadow), 0 0 0 1px rgba(200,169,110,0.2); }
+.card-cover { width: 100%; aspect-ratio: 16/10; object-fit: cover; display: block; }
+.card-cover-placeholder { width: 100%; aspect-ratio: 16/10; display: flex; align-items: center; justify-content: center; font-size: 3rem; }
+.video-wrap { position: relative; }
+.video-wrap::after { content: '▶'; position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 46px; height: 46px; border-radius: 50%; background: rgba(200,169,110,0.9); display: flex; align-items: center; justify-content: center; font-size: 1rem; color: white; box-shadow: 0 4px 16px rgba(0,0,0,0.4); }
+.card-body { padding: 1.4rem 1.6rem 1.6rem; }
+.card-tag { font-size: 0.68rem; letter-spacing: 0.14em; color: var(--gold); margin-bottom: 0.6rem; text-transform: uppercase; }
+.card h3 { font-family: var(--serif); font-size: 1.1rem; font-weight: 600; line-height: 1.5; margin-bottom: 0.7rem; }
+.card p { font-size: 0.85rem; color: var(--text-muted); line-height: 1.85; margin-bottom: 1.1rem; font-weight: 300; }
+.card-footer { display: flex; align-items: center; justify-content: space-between; }
+.card-date { font-size: 0.72rem; color: var(--text-muted); }
+.read-more { font-size: 0.75rem; color: var(--gold); letter-spacing: 0.1em; transition: letter-spacing 0.2s; }
+.card:hover .read-more { letter-spacing: 0.18em; }
+
+.load-more { display: block; margin: 2rem auto 0; padding: 0.75rem 2.5rem; background: var(--card-bg); backdrop-filter: blur(10px); border: 1px solid var(--glass-border); border-radius: 30px; font-family: var(--sans); font-size: 0.82rem; color: var(--text-muted); cursor: pointer; transition: all 0.2s; letter-spacing: 0.1em; }
+.load-more:hover { border-color: var(--gold); color: var(--gold); }
+.load-more:disabled { opacity: 0.4; cursor: default; }
+
+.loading-cards { display: flex; flex-direction: column; gap: 1.6rem; }
+.skeleton { background: var(--card-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); border-radius: 16px; overflow: hidden; animation: shimmer 1.5s infinite; }
+.skeleton-media { height: 160px; background: linear-gradient(90deg, rgba(200,169,110,0.08) 25%, rgba(200,169,110,0.15) 50%, rgba(200,169,110,0.08) 75%); background-size: 200% 100%; }
+.skeleton-body { padding: 1.4rem; }
+.skeleton-line { height: 12px; border-radius: 6px; background: linear-gradient(90deg, rgba(200,169,110,0.08) 25%, rgba(200,169,110,0.15) 50%, rgba(200,169,110,0.08) 75%); background-size: 200% 100%; margin-bottom: 0.8rem; }
+@keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+.sidebar { display: flex; flex-direction: column; gap: 1.8rem; }
+.sidebar-card { background: var(--sidebar-bg); backdrop-filter: blur(16px) saturate(150%); border: 1px solid var(--glass-border); border-radius: 16px; padding: 1.8rem; box-shadow: var(--shadow-sm); }
+.author-avatar { width: 80px; height: 80px; border-radius: 50%; background: linear-gradient(135deg, #c8a96e, #ddebd4); display: flex; align-items: center; justify-content: center; font-size: 2rem; margin: 0 auto 1rem; border: 3px solid var(--glass-border); box-shadow: 0 4px 16px rgba(200,169,110,0.3); }
+.author-name { font-family: var(--serif); font-size: 1.1rem; text-align: center; margin-bottom: 0.3rem; }
+.author-bio { font-size: 0.82rem; color: var(--text-muted); text-align: center; line-height: 1.8; font-weight: 300; margin-top: 0.5rem; }
+.sidebar-title { font-family: var(--serif); font-size: 0.95rem; font-weight: 600; margin-bottom: 1.1rem; letter-spacing: 0.06em; display: flex; align-items: center; gap: 0.5rem; }
+.sidebar-title::before { content: ''; width: 16px; height: 1px; background: var(--gold); }
+.tags { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tag { padding: 0.3rem 0.9rem; background: rgba(200,169,110,0.12); border: 1px solid rgba(200,169,110,0.3); border-radius: 20px; font-size: 0.72rem; color: var(--text-muted); cursor: pointer; transition: all 0.2s; letter-spacing: 0.06em; }
+.tag:hover { background: rgba(200,169,110,0.25); color: var(--gold); }
+.recent-list { display: flex; flex-direction: column; gap: 0.9rem; }
+.recent-item { display: flex; gap: 0.9rem; align-items: flex-start; padding-bottom: 0.9rem; border-bottom: 1px solid var(--glass-border); cursor: pointer; text-decoration: none; color: inherit; transition: opacity 0.2s; }
+.recent-item:last-child { border-bottom: none; padding-bottom: 0; }
+.recent-item:hover { opacity: 0.75; }
+.recent-thumb { width: 50px; height: 50px; border-radius: 8px; flex-shrink: 0; object-fit: cover; background: linear-gradient(135deg, #ddebd4, #f5edd8); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; }
+.recent-info h4 { font-family: var(--serif); font-size: 0.85rem; line-height: 1.5; margin-bottom: 0.2rem; }
+.recent-info span { font-size: 0.7rem; color: var(--text-muted); }
+.subscribe-form { display: flex; flex-direction: column; gap: 0.7rem; }
+.subscribe-input { padding: 0.65rem 1rem; background: rgba(255,255,255,0.5); border: 1px solid var(--glass-border); border-radius: 8px; font-family: var(--sans); font-size: 0.82rem; color: var(--text); outline: none; transition: border-color 0.2s; }
+.subscribe-input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(200,169,110,0.2); }
+.subscribe-input.error { border-color: #e74c3c; }
+.subscribe-input::placeholder { color: var(--text-muted); }
+.subscribe-btn { padding: 0.65rem; background: linear-gradient(135deg, #c8a96e, #b8924a); color: white; border: none; border-radius: 8px; font-family: var(--sans); font-size: 0.82rem; letter-spacing: 0.1em; cursor: pointer; transition: all 0.2s; }
+.subscribe-btn:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+.subscribe-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.subscribe-message { font-size: 0.75rem; margin-top: 0.5rem; opacity: 0; transition: opacity 0.3s; }
+.subscribe-message.success { color: #27ae60; opacity: 1; }
+.subscribe-message.error { color: #e74c3c; opacity: 1; }
+.unsubscribe-link { font-size: 0.7rem; color: var(--text-muted); text-decoration: none; margin-top: 0.5rem; transition: color 0.2s; }
+.unsubscribe-link:hover { color: var(--gold); }
+
+.fab { position: fixed; bottom: 2.5rem; right: 2.5rem; z-index: 200; width: 58px; height: 58px; border-radius: 50%; background: linear-gradient(135deg, #c8a96e, #b8924a); border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; color: white; box-shadow: 0 4px 24px rgba(200,169,110,0.55); transition: all 0.3s; animation: pulse 2.5s infinite; }
+.fab:hover { transform: scale(1.1) rotate(45deg); animation: none; }
+@keyframes pulse { 0%,100% { box-shadow: 0 4px 24px rgba(200,169,110,0.55), 0 0 0 0 rgba(200,169,110,0.3); } 50% { box-shadow: 0 4px 24px rgba(200,169,110,0.55), 0 0 0 12px rgba(200,169,110,0); } }
+
+.modal-overlay { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,0.45); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal { width: 560px; max-width: 92vw; max-height: 88vh; overflow-y: auto; background: var(--card-bg); backdrop-filter: blur(30px) saturate(200%); border: 1px solid var(--glass-border); border-radius: 24px; padding: 2.5rem; box-shadow: 0 20px 80px rgba(0,0,0,0.3); transform: translateY(20px) scale(0.97); transition: transform 0.3s; }
+.modal-overlay.open .modal { transform: none; }
+.modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+.modal-header h3 { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; }
+.modal-close { width: 32px; height: 32px; border-radius: 50%; background: var(--glass); border: 1px solid var(--glass-border); cursor: pointer; font-size: 1rem; display: flex; align-items: center; justify-content: center; transition: all 0.2s; }
+.modal-close:hover { background: rgba(200,100,80,0.2); }
+.form-row { margin-bottom: 1rem; }
+.form-label { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.1em; margin-bottom: 0.4rem; display: block; }
+.form-input { width: 100%; padding: 0.7rem 1rem; background: rgba(255,255,255,0.5); border: 1px solid var(--glass-border); border-radius: 10px; font-family: var(--sans); font-size: 0.9rem; color: var(--text); outline: none; transition: border-color 0.2s; }
+.form-input:focus { border-color: var(--gold); }
+.form-input::placeholder { color: var(--text-muted); }
+select.form-input { cursor: pointer; }
+.form-textarea { width: 100%; padding: 0.9rem 1rem; background: rgba(255,255,255,0.5); border: 1px solid var(--glass-border); border-radius: 10px; font-family: var(--serif); font-size: 0.9rem; color: var(--text); resize: vertical; min-height: 120px; outline: none; transition: border-color 0.2s; }
+.form-textarea:focus { border-color: var(--gold); }
+.form-textarea::placeholder { color: var(--text-muted); }
+.upload-area { border: 2px dashed rgba(200,169,110,0.4); border-radius: 14px; padding: 1.5rem; text-align: center; cursor: pointer; transition: all 0.2s; margin-bottom: 1rem; }
+.upload-area:hover { border-color: var(--gold); background: rgba(200,169,110,0.06); }
+.upload-area p { font-size: 0.82rem; color: var(--text-muted); }
+.upload-area strong { color: var(--gold); }
+.file-previews { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-bottom: 1rem; }
+.file-preview { position: relative; width: 70px; height: 70px; border-radius: 8px; overflow: hidden; border: 1px solid var(--glass-border); }
+.file-preview img { width: 100%; height: 100%; object-fit: cover; }
+.file-preview .vid-icon { width: 100%; height: 100%; background: #1a1a2e; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; }
+.file-preview .remove { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: rgba(200,50,50,0.8); color: white; font-size: 0.65rem; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.publish-btn { width: 100%; padding: 0.95rem; background: linear-gradient(135deg, #c8a96e, #b8924a); color: white; border: none; border-radius: 12px; font-family: var(--sans); font-size: 0.9rem; font-weight: 500; letter-spacing: 0.12em; cursor: pointer; box-shadow: 0 4px 20px rgba(200,169,110,0.4); transition: all 0.2s; }
+.publish-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(200,169,110,0.55); }
+.publish-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* 登录模态框样式 */
+.login-modal { width: 380px; max-width: 90vw; }
+.login-modal .form-row { margin-bottom: 1rem; }
+.login-error { color: #e74c3c; font-size: 0.8rem; margin-bottom: 0.8rem; display: none; }
+.login-error.show { display: block; }
+.admin-badge { display: inline-block; font-size: 0.65rem; background: linear-gradient(135deg, #c8a96e, #b8924a); color: white; padding: 2px 8px; border-radius: 10px; margin-left: 0.5rem; vertical-align: middle; letter-spacing: 0.05em; }
+.logout-btn { background: none; border: 1px solid var(--glass-border); border-radius: 8px; padding: 4px 12px; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; margin-left: 0.5rem; transition: all 0.2s; }
+.logout-btn:hover { border-color: #e74c3c; color: #e74c3c; }
+
+.toast { position: fixed; bottom: 6rem; right: 2.5rem; z-index: 400; padding: 0.9rem 1.6rem; background: var(--card-bg); backdrop-filter: blur(20px); border: 1px solid var(--glass-border); border-radius: 12px; font-size: 0.85rem; box-shadow: var(--shadow); transform: translateY(20px); opacity: 0; transition: all 0.3s; pointer-events: none; }
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.success { border-color: rgba(100,180,100,0.4); color: #3a7a3a; }
+.toast.error { border-color: rgba(200,80,80,0.4); color: #8a2a2a; }
+
+footer { position: relative; z-index: 2; background: var(--glass); backdrop-filter: blur(20px); border-top: 1px solid var(--glass-border); padding: 2.5rem 3.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.footer-logo { font-family: var(--serif); font-size: 1rem; letter-spacing: 0.1em; }
+.footer-copy { font-size: 0.75rem; color: var(--text-muted); letter-spacing: 0.08em; }
+.footer-social { display: flex; gap: 0.9rem; }
+.social-icon { width: 34px; height: 34px; border-radius: 50%; background: var(--glass); border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; cursor: pointer; transition: all 0.2s; text-decoration: none; }
+.social-icon:hover { background: rgba(200,169,110,0.25); border-color: var(--gold); }
+
+#bg-file-input, #upload-input { display: none; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: translateY(0); } }
+.reveal { opacity: 0; transform: translateY(20px); transition: opacity 0.7s, transform 0.7s; }
+.reveal.visible { opacity: 1; transform: none; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(200,169,110,0.4); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div id="bg-image"></div>
+<svg class="mountains" viewBox="0 0 1440 320" preserveAspectRatio="none">
+  <path d="M0,320 L0,200 Q120,100 240,160 Q360,220 480,120 Q600,20 720,100 Q840,180 960,80 Q1080,-20 1200,80 Q1320,180 1440,120 L1440,320 Z" fill="rgba(140,170,120,0.25)"/>
+  <path d="M0,320 L0,240 Q180,160 360,200 Q540,240 720,160 Q900,80 1080,160 Q1260,240 1440,180 L1440,320 Z" fill="rgba(160,190,140,0.2)"/>
+</svg>
+<div class="site-overlay"></div>
+<input type="file" id="bg-file-input" accept="image/*">
+<input type="file" id="upload-input" accept="image/*,video/*" multiple>
+
+<nav id="nav">
+  <a href="/" class="nav-logo">静<span>思</span>日记</a>
+  <ul class="nav-menu">
+    <li><a href="/">首页</a></li>
+    <li><a href="/posts">日记</a></li>
+    <li><a href="/about">关于我</a></li>
+    <li><a href="/subscribe">订阅</a></li>
+    <li><a href="/unsubscribe">退订</a></li>
+  </ul>
+  <div class="nav-right">
+    <div style="display:flex; gap:0.6rem; align-items:center; position:relative;">
+      <button class="change-bg-btn" id="bg-menu">🖼 背景</button>
+      <div id="bg-options" style="position:absolute; top:100%; right:0; background:#fff; border:1px solid #d8c3a1; border-radius:8px; padding:0.5rem; display:none; z-index:500; min-width:140px; box-shadow:0 4px 12px rgba(0,0,0,0.15); margin-top:0.3rem;">
+        <div style="padding:0.4rem 0.8rem; cursor:pointer; font-size:0.8rem; border-bottom:1px solid #eee;" onclick="resetBg()">✦ 默认背景</div>
+        <div style="padding:0.4rem 0.8rem; cursor:pointer; font-size:0.8rem;" onclick="document.getElementById('bg-file-input').click()">🖼 上传背景</div>
+      </div>
+    </div>
+    <button class="theme-btn" id="theme-btn">🌙</button>
+  </div>
+</nav>
+
+<section class="hero">
+  <p class="hero-badge">✦ 一个写字的人的角落 ✦</p>
+  <h1>我的<em>静默</em>故事</h1>
+  <p class="hero-sub">在这里记录生活点滴，留住那些转瞬即逝的美好</p>
+  <a href="#posts" class="hero-cta">✦ 开始阅读</a>
+</section>
+
+<div class="main-wrap" id="posts">
+  <main>
+    <div class="cards-header reveal">
+      <h2>近期日记</h2>
+    </div>
+    <div class="tag-filter reveal" id="tag-filter">
+      <span class="filter-tag active" data-tag="">全部</span>
+    </div>
+    <div class="masonry" id="cards-container"></div>
+    <button class="load-more" id="load-more-btn" style="display:none">加载更多</button>
+  </main>
+
+  <aside class="sidebar">
+    <div class="sidebar-card reveal">
+      <div class="author-avatar">🪷</div>
+      <h3 class="author-name">林晓雨</h3>
+      <p class="author-bio">写字的人 / 喜欢雨天与旧书店 / 相信文字能让世界温柔一点点</p>
+    </div>
+    <div class="sidebar-card reveal">
+      <p class="sidebar-title">文章标签</p>
+      <div class="tags" id="sidebar-tags"></div>
+    </div>
+    <div class="sidebar-card reveal">
+      <p class="sidebar-title">最新文章</p>
+      <div class="recent-list" id="recent-list"></div>
+    </div>
+    <div class="sidebar-card reveal">
+      <p class="sidebar-title">订阅更新</p>
+      <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:1rem;line-height:1.7;font-weight:300">每周一篇，不打扰，只送达最值得读的文字。</p>
+      <div class="subscribe-form">
+        <input type="email" class="subscribe-input" placeholder="your@email.com" id="sub-email">
+        <button class="subscribe-btn" id="sub-btn">订阅日记 ✦</button>
+        <div class="subscribe-message" id="sub-message"></div>
+        <a href="#" class="unsubscribe-link" id="unsub-link">退订</a>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<footer>
+  <div class="footer-logo">静思日记</div>
+  <div class="footer-copy">© 2026 林晓雨 · 用文字丈量世界</div>
+  <div class="footer-social">
+    <a class="social-icon">🌐</a><a class="social-icon">💬</a>
+    <a class="social-icon">📷</a><a class="social-icon">✉️</a>
+  </div>
+</footer>
+
+<button class="fab" id="fab-btn">＋</button>
+
+<!-- 登录模态框 -->
+<div class="modal-overlay" id="login-modal">
+  <div class="modal login-modal">
+    <div class="modal-header">
+      <h3>✦ 管理员登录</h3>
+      <button class="modal-close" id="login-modal-close">✕</button>
+    </div>
+    <div class="login-error" id="login-error"></div>
+    <div class="form-row">
+      <label class="form-label">用户名</label>
+      <input type="text" class="form-input" id="login-username" placeholder="输入用户名" autocomplete="username">
+    </div>
+    <div class="form-row">
+      <label class="form-label">密码</label>
+      <input type="password" class="form-input" id="login-password" placeholder="输入密码" autocomplete="current-password">
+    </div>
+    <button class="publish-btn" id="login-btn">✦ 登录</button>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>✦ 发布新文章</h3>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div class="form-row">
+      <label class="form-label">文章标题 *</label>
+      <input type="text" class="form-input" id="post-title" placeholder="给这篇日记起个名字……">
+    </div>
+    <div class="form-row">
+      <label class="form-label">分类标签</label>
+      <select class="form-input" id="post-tag">
+        <option>生活随笔</option><option>旅行日记</option>
+        <option>读书笔记</option><option>城市速写</option>
+        <option>四季更迭</option><option>人间烟火</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label class="form-label">文章内容 *</label>
+      <textarea class="form-textarea" id="post-content" placeholder="写下今天的故事……用文字留住这一刻的温度。&#10;&#10;支持换行，每个段落之间空一行即可。"></textarea>
+    </div>
+    <div class="upload-area" onclick="document.getElementById('upload-input').click()" id="drop-zone">
+      <div style="font-size:2rem;margin-bottom:0.5rem">🖼</div>
+      <p>点击或拖拽上传 <strong>照片 / 视频</strong><br><span style="font-size:0.75rem;opacity:0.7">支持 JPG PNG GIF MP4 MOV，最大 100MB</span></p>
+    </div>
+    <div class="file-previews" id="file-previews"></div>
+    <button class="publish-btn" id="publish-btn">✦ 确认发布</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const API = '';  // 同源，留空即可
+let page = 1, currentTag = '', hasMore = true, selectedFiles = [];
+
+// ── 认证管理 ────────────────────────
+function getToken() { return localStorage.getItem('admin_token'); }
+function setToken(token) { localStorage.setItem('admin_token', token); }
+function clearToken() { localStorage.removeItem('admin_token'); }
+function isLoggedIn() { 
+  const token = getToken();
+  if (!token) return false;
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    return payload.exp * 1000 > Date.now();
+  } catch { clearToken(); return false; }
+}
+function authHeaders() {
+  const token = getToken();
+  return token ? { 'Authorization': 'Bearer ' + token } : {};
+}
+function updateAdminUI() {
+  const fab = document.getElementById('fab-btn');
+  const navRight = document.querySelector('.nav-right');
+  // 清除旧的管理员 UI
+  document.querySelectorAll('.admin-badge, .logout-btn').forEach(el => el.remove());
+  if (isLoggedIn()) {
+    fab.style.display = 'flex';
+    const badge = document.createElement('span');
+    badge.className = 'admin-badge';
+    badge.textContent = '管理员';
+    const logoutBtn = document.createElement('button');
+    logoutBtn.className = 'logout-btn';
+    logoutBtn.textContent = '退出';
+    logoutBtn.onclick = () => { clearToken(); updateAdminUI(); showToast('已退出登录'); };
+    navRight.appendChild(badge);
+    navRight.appendChild(logoutBtn);
+  } else {
+    fab.style.display = 'none';
+  }
+}
+
+// ── 工具 ──────────────────────────────
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `toast show ${type}`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+function formatDate(str) {
+  const d = new Date(str);
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+}
+const tagEmojis = { '生活随笔':'🌿','旅行日记':'✈️','读书笔记':'📖','城市速写':'🌃','四季更迭':'🍂','人间烟火':'☕' };
+
+// ── 渲染卡片 ──────────────────────────
+function renderCard(post) {
+  const media = JSON.parse(post.media || '[]');
+  const hasVideo = media.some(m => m.type === 'video');
+  const coverFile = media.find(m => m.type === 'image');
+  let mediaHTML = '';
+  if (post.cover || coverFile) {
+    mediaHTML = `<img class="card-cover" src="${post.cover || coverFile.url}" alt="${post.title}" loading="lazy">`;
+    if (hasVideo) mediaHTML = `<div class="video-wrap">${mediaHTML}</div>`;
+  } else {
+    const emoji = tagEmojis[post.tag] || '✦';
+    const bg = { '生活随笔':'linear-gradient(135deg,#f0e8d0,#d4e8c8)', '旅行日记':'linear-gradient(135deg,#d0e0f0,#e8f0f8)', '读书笔记':'linear-gradient(135deg,#e8d4c0,#f5e8d8)', '城市速写':'linear-gradient(135deg,#1a2030,#2d3a50)', '四季更迭':'linear-gradient(135deg,#f0d8e0,#f8e8d0)', '人间烟火':'linear-gradient(135deg,#ede0c8,#f8f0e0)' }[post.tag] || 'linear-gradient(135deg,#f0e8d0,#d4e8c8)';
+    mediaHTML = `<div class="card-cover-placeholder" style="background:${bg}">${emoji}</div>`;
+  }
+  const el = document.createElement('a');
+  el.className = 'card reveal';
+  el.href = `/post/${post.id}`;
+  el.innerHTML = `${mediaHTML}<div class="card-body"><p class="card-tag">${post.tag}${hasVideo ? ' · 视频' : ''}</p><h3>${post.title}</h3><p>${post.summary || ''}</p><div class="card-footer"><span class="card-date">${formatDate(post.created_at)}</span><span class="read-more">阅读全文 →</span></div></div>`;
+  return el;
+}
+
+// ── 加载文章 ──────────────────────────
+async function loadPosts(reset = false) {
+  if (reset) { page = 1; hasMore = true; document.getElementById('cards-container').innerHTML = ''; }
+  if (!hasMore) return;
+  const btn = document.getElementById('load-more-btn');
+  btn.disabled = true; btn.textContent = '加载中……';
+  try {
+    const url = `${API}/api/posts?page=${page}&limit=6${currentTag ? '&tag='+encodeURIComponent(currentTag) : ''}`;
+    const data = await fetch(url).then(r => r.json());
+    const container = document.getElementById('cards-container');
+    data.posts.forEach(p => {
+      const card = renderCard(p);
+      container.appendChild(card);
+      setTimeout(() => card.classList.add('visible'), 80);
+    });
+    page++;
+    hasMore = page <= data.pages;
+    btn.style.display = hasMore ? 'block' : 'none';
+    btn.disabled = false; btn.textContent = '加载更多';
+  } catch {
+    showToast('加载失败，请刷新重试', 'error');
+    btn.disabled = false; btn.textContent = '重试';
+  }
+}
+
+// ── 加载标签 ──────────────────────────
+async function loadTags() {
+  const data = await fetch('/api/tags').then(r => r.json()).catch(() => []);
+  const filter = document.getElementById('tag-filter');
+  const sidebar = document.getElementById('sidebar-tags');
+  data.forEach(({ tag, count }) => {
+    const ft = document.createElement('span');
+    ft.className = 'filter-tag'; ft.dataset.tag = tag;
+    ft.textContent = `${tag} (${count})`;
+    ft.onclick = () => {
+      document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+      ft.classList.add('active'); currentTag = tag; loadPosts(true);
+    };
+    filter.appendChild(ft);
+    const st = document.createElement('span');
+    st.className = 'tag'; st.textContent = tag;
+    st.onclick = () => { currentTag = tag; loadPosts(true); document.querySelector('#posts').scrollIntoView({ behavior: 'smooth' }); };
+    sidebar.appendChild(st);
+  });
+}
+
+// ── 加载最新文章 ──────────────────────
+async function loadRecent() {
+  const data = await fetch('/api/posts?limit=3').then(r => r.json()).catch(() => ({ posts: [] }));
+  const list = document.getElementById('recent-list');
+  list.innerHTML = '';
+  data.posts.forEach(p => {
+    const media = JSON.parse(p.media || '[]');
+    const thumb = p.cover || media.find(m => m.type === 'image')?.url;
+    const emoji = tagEmojis[p.tag] || '✦';
+    const a = document.createElement('a');
+    a.className = 'recent-item'; a.href = `/post/${p.id}`;
+    a.innerHTML = `<div class="recent-thumb">${thumb ? `<img src="${thumb}" style="width:100%;height:100%;object-fit:cover;border-radius:8px" loading="lazy">` : emoji}</div><div class="recent-info"><h4>${p.title}</h4><span>${formatDate(p.created_at)}</span></div>`;
+    list.appendChild(a);
+  });
+}
+
+// ── 文件上传预览 ──────────────────────
+document.getElementById('upload-input').addEventListener('change', e => {
+  selectedFiles = [...selectedFiles, ...e.target.files];
+  renderPreviews();
+});
+function renderPreviews() {
+  const container = document.getElementById('file-previews');
+  container.innerHTML = '';
+  selectedFiles.forEach((f, i) => {
+    const div = document.createElement('div'); div.className = 'file-preview';
+    const rm = document.createElement('div'); rm.className = 'remove'; rm.textContent = '✕';
+    rm.onclick = () => { selectedFiles.splice(i, 1); renderPreviews(); };
+    if (f.type.startsWith('image')) {
+      const img = document.createElement('img'); img.src = URL.createObjectURL(f);
+      div.appendChild(img);
+    } else {
+      const vd = document.createElement('div'); vd.className = 'vid-icon'; vd.textContent = '🎬';
+      div.appendChild(vd);
+    }
+    div.appendChild(rm); container.appendChild(div);
+  });
+}
+
+// drag-drop
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = 'var(--gold)'; });
+dz.addEventListener('dragleave', () => dz.style.borderColor = '');
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.style.borderColor = '';
+  selectedFiles = [...selectedFiles, ...e.dataTransfer.files];
+  renderPreviews();
+});
+
+// ── 发布文章 ──────────────────────────
+document.getElementById('publish-btn').addEventListener('click', async () => {
+  const title = document.getElementById('post-title').value.trim();
+  const content = document.getElementById('post-content').value.trim();
+  const tag = document.getElementById('post-tag').value;
+  if (!title || !content) return showToast('请填写标题和内容', 'error');
+  const btn = document.getElementById('publish-btn');
+  btn.disabled = true; btn.textContent = '发布中……';
+  try {
+    const fd = new FormData();
+    fd.append('title', title); fd.append('content', content); fd.append('tag', tag);
+    selectedFiles.forEach(f => fd.append('files', f));
+    const res = await fetch('/api/posts', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error();
+    showToast('✦ 文章发布成功！');
+    document.getElementById('modal').classList.remove('open');
+    document.getElementById('post-title').value = '';
+    document.getElementById('post-content').value = '';
+    selectedFiles = []; renderPreviews();
+    loadPosts(true); loadRecent(); loadTags();
+  } catch {
+    showToast('发布失败，请重试', 'error');
+  }
+  btn.disabled = false; btn.textContent = '✦ 确认发布';
+});
+
+// ── 其他交互 ──────────────────────────
+document.getElementById('fab-btn').addEventListener('click', () => {
+  if (!isLoggedIn()) {
+    document.getElementById('login-modal').classList.add('open');
+    return;
+  }
+  document.getElementById('modal').classList.add('open');
+});
+
+// 登录模态框交互
+document.getElementById('login-modal-close').addEventListener('click', () => document.getElementById('login-modal').classList.remove('open'));
+document.getElementById('login-modal').addEventListener('click', e => { if (e.target.id === 'login-modal') document.getElementById('login-modal').classList.remove('open'); });
+document.getElementById('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('login-btn').click(); });
+
+document.getElementById('login-btn').addEventListener('click', async () => {
+  const username = document.getElementById('login-username').value.trim();
+  const password = document.getElementById('login-password').value.trim();
+  const errEl = document.getElementById('login-error');
+  errEl.classList.remove('show');
+  if (!username || !password) { errEl.textContent = '请填写用户名和密码'; errEl.classList.add('show'); return; }
+  const btn = document.getElementById('login-btn');
+  btn.disabled = true; btn.textContent = '登录中……';
+  try {
+    const res = await fetch('/api/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (!res.ok) { errEl.textContent = data.error || '登录失败'; errEl.classList.add('show'); return; }
+    setToken(data.token);
+    document.getElementById('login-modal').classList.remove('open');
+    document.getElementById('login-username').value = '';
+    document.getElementById('login-password').value = '';
+    updateAdminUI();
+    showToast('✦ 登录成功，可以发布文章了');
+    document.getElementById('modal').classList.add('open');
+  } catch {
+    errEl.textContent = '网络错误，请稍后重试'; errEl.classList.add('show');
+  } finally {
+    btn.disabled = false; btn.textContent = '✦ 登录';
+  }
+});
+
+document.getElementById('modal-close').addEventListener('click', () => document.getElementById('modal').classList.remove('open'));
+document.getElementById('modal').addEventListener('click', e => { if (e.target === document.getElementById('modal')) document.getElementById('modal').classList.remove('open'); });
+document.getElementById('load-more-btn').addEventListener('click', () => loadPosts());
+document.getElementById('theme-btn').addEventListener('click', () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+  document.getElementById('theme-btn').textContent = dark ? '🌙' : '☀️';
+});
+document.getElementById('bg-file-input').addEventListener('change', e => {
+  const f = e.target.files[0]; if (!f) return;
+  const fd = new FormData();
+  fd.append('file', f);
+  
+  fetch('/api/upload-bg', { method: 'POST', body: fd, headers: authHeaders() })
+    .then(r => r.json())
+    .then(data => {
+      if (data.url) {
+        const bg = document.getElementById('bg-image');
+        bg.style.backgroundImage = `url(${data.url})`;
+        bg.classList.add('loaded');
+        document.getElementById('bg-layer').style.opacity = '0.2';
+        localStorage.setItem('bgImage', data.url);
+      }
+    })
+    .catch(() => alert('背景上传失败'));
+});
+
+function resetBg() {
+  const bg = document.getElementById('bg-image');
+  bg.style.backgroundImage = '';
+  bg.classList.remove('loaded');
+  document.getElementById('bg-layer').style.opacity = '1';
+  localStorage.removeItem('bgImage');
+}
+
+document.getElementById('bg-menu').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const menu = document.getElementById('bg-options');
+  menu.style.display = menu.style.display === 'none' ? 'block' : 'none';
+});
+
+document.addEventListener('click', () => {
+  document.getElementById('bg-options').style.display = 'none';
+});
+
+// 页面加载时恢复背景
+window.addEventListener('load', () => {
+  const savedBg = localStorage.getItem('bgImage');
+  if (savedBg) {
+    const bg = document.getElementById('bg-image');
+    bg.style.backgroundImage = `url(${savedBg})`;
+    bg.classList.add('loaded');
+    document.getElementById('bg-layer').style.opacity = '0.2';
+  }
+});
+const subBtn = document.getElementById('sub-btn');
+if (!subBtn) { console.error('sub-btn not found'); }
+if (!document.getElementById('sub-email')) { console.error('sub-email not found'); }
+if (!document.getElementById('sub-message')) { console.error('sub-message not found'); }
+
+subBtn && subBtn.addEventListener('click', async function() {
+  console.log('sub-btn clicked');
+  const email = document.getElementById('sub-email').value.trim();
+  console.log('subscribe email', email);
+  const messageEl = document.getElementById('sub-message');
+  const inputEl = document.getElementById('sub-email');
+  const btnEl = this;
+
+  // 清除之前状态
+  messageEl.className = 'subscribe-message';
+  inputEl.classList.remove('error');
+
+  // 验证邮箱格式
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!email) {
+    messageEl.textContent = '请输入邮箱地址';
+    messageEl.classList.add('error');
+    inputEl.classList.add('error');
+    return;
+  }
+  if (!emailRegex.test(email)) {
+    messageEl.textContent = '请输入有效的邮箱地址';
+    messageEl.classList.add('error');
+    inputEl.classList.add('error');
+    return;
+  }
+
+  // 加载状态
+  btnEl.disabled = true;
+  btnEl.textContent = '订阅中...';
+  messageEl.textContent = '';
+
+  try {
+    console.log('sending /api/subscribe request');
+    const response = await fetch('/api/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    console.log('/api/subscribe status', response.status);
+
+    let data;
+    const text = await response.text();
+    try { data = text ? JSON.parse(text) : {}; } catch { data = { error: text }; }
+
+    if (response.ok) {
+      messageEl.textContent = data.message || '订阅成功，请查收确认邮件';
+      messageEl.classList.add('success');
+      btnEl.textContent = '✓ 已订阅';
+      inputEl.value = '';
+      localStorage.setItem('subscribed', 'true');
+      localStorage.setItem('subscribedEmail', email);
+    } else {
+      messageEl.textContent = data.error || '请求失败，请稍后再试';
+      messageEl.classList.add('error');
+      btnEl.disabled = false;
+      btnEl.textContent = '订阅日记 ✦';
+    }
+  } catch (error) {
+    messageEl.textContent = '网络错误，请稍后再试';
+    messageEl.classList.add('error');
+    btnEl.disabled = false;
+    btnEl.textContent = '订阅日记 ✦';
+  }
+});
+
+document.getElementById('unsub-link').addEventListener('click', async function(e) {
+  e.preventDefault();
+  const email = prompt('请输入要退订的邮箱地址：');
+  if (!email) return;
+
+  try {
+    const response = await fetch('/api/unsubscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email })
+    });
+    const data = await response.json();
+    alert(data.message || data.error);
+    if (response.ok) {
+      localStorage.removeItem('subscribed');
+      localStorage.removeItem('subscribedEmail');
+    }
+  } catch (error) {
+    alert('网络错误，请稍后再试');
+  }
+});
+window.addEventListener('scroll', () => {
+  document.getElementById('nav').style.background = window.scrollY > 60 ? 'rgba(250,248,244,0.92)' : 'var(--glass)';
+});
+const io = new IntersectionObserver(entries => {
+  entries.forEach((e, i) => { if (e.isIntersecting) { setTimeout(() => e.target.classList.add('visible'), i * 80); io.unobserve(e.target); } });
+}, { threshold: 0.08 });
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+document.getElementById('tag-filter').querySelector('[data-tag=""]').onclick = function() {
+  document.querySelectorAll('.filter-tag').forEach(t => t.classList.remove('active'));
+  this.classList.add('active'); currentTag = ''; loadPosts(true);
+};
+
+// ── 初始化 ────────────────────────────
+loadPosts(); loadTags(); loadRecent(); updateAdminUI();
+
+// 取消可能存在的旧 Service Worker，避免缓存干扰
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations()
+    .then(regs => regs.forEach(reg => { console.log('unregister SW', reg); reg.unregister(); }))
+    .catch(err => console.warn('SW unregister error', err));
+}
+
+// 检查订阅状态
+if (localStorage.getItem('subscribed') === 'true') {
+  const btn = document.getElementById('sub-btn');
+  if (btn) {
+    btn.textContent = '✓ 已订阅';
+    btn.disabled = true;
+  }
+  const emailInput = document.getElementById('sub-email');
+  if (emailInput) emailInput.value = localStorage.getItem('subscribedEmail') || '';
+}
+
+// Service Worker 已禁用，避免缓存干扰订阅逻辑
+// if ('serviceWorker' in navigator) {
+//   window.addEventListener('load', () => {
+//     navigator.serviceWorker.register('/sw.js')
+//       .then(registration => console.log('SW registered', registration))
+//       .catch(error => console.log('SW registration failed', error));
+//   });
+// }
+</script>
+</body>
+</html>

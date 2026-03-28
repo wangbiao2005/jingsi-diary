@@ -1,0 +1,9 @@
+node_modules/
+.env
+.vscode/
+logs/
+backups/
+*.log
+data.db
+data.db-wal
+data.db-shm

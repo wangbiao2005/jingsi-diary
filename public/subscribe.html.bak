@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="订阅静思日记 - 获得最新文章发布提醒">
+  <meta name="keywords" content="静思日记,订阅,邮件通知">
+  <title>订阅 - 静思日记</title>
+  <style>
+    :root {
+      --gold: #c8a96e;
+      --text: #2c2820;
+      --text-muted: #7a7060;
+      --glass: rgba(255,252,245,0.22);
+      --glass-border: rgba(255,255,255,0.38);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Noto Sans SC', sans-serif; background: #f7f5ee; color: var(--text); }
+    
+    nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 3.5rem; height: 68px; background: var(--glass); backdrop-filter: blur(20px); border-bottom: 1px solid var(--glass-border); }
+    .nav-logo { font-family: 'Noto Serif SC', serif; font-size: 1.3rem; font-weight: 600; color: var(--text); text-decoration: none; letter-spacing: 0.08em; }
+    .nav-logo span { color: var(--gold); }
+    .nav-menu { display: flex; gap: 2.2rem; list-style: none; }
+    .nav-menu a { font-size: 0.85rem; color: var(--text); text-decoration: none; opacity: 0.8; transition: all 0.2s; letter-spacing: 0.08em; }
+    .nav-menu a:hover { opacity: 1; color: var(--gold); }
+    
+    .container { max-width: 640px; margin: 0 auto; padding: 7rem 2rem 3rem; }
+    h1 { margin-bottom: 1rem; }
+    p { margin-bottom: 1.5rem; color: #666; }
+    
+    .form { background: #fff; border: 1px solid #e5dbcc; border-radius: 12px; padding: 1.3rem; }
+    input { width: 100%; padding: 0.68rem 0.9rem; border: 1px solid #d8c3a1; border-radius: 8px; margin-bottom: 0.8rem; font-size: 1rem; }
+    button { width: 100%; padding: 0.72rem; border: none; background: var(--gold); color: #fff; border-radius: 8px; cursor: pointer; font-weight: 500; transition: opacity 0.2s; }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    
+    .msg { margin-top: 0.8rem; font-size: 0.92rem; }
+    .msg.error { color: #c03; }
+    .msg.success { color: #2f8a49; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/" class="nav-logo">静<span>思</span>日记</a>
+    <ul class="nav-menu">
+      <li><a href="/">首页</a></li>
+      <li><a href="/posts">日记</a></li>
+      <li><a href="/about">关于我</a></li>
+      <li><a href="/subscribe">订阅</a></li>
+      <li><a href="/unsubscribe">退订</a></li>
+    </ul>
+  </nav>
+  
+  <div class="container">
+    <h1>订阅静思日记</h1>
+    <p>填写邮箱会收到最新文章发布提醒。</p>
+    <div class="form">
+      <input id="email" type="email" placeholder="your@email.com" />
+      <button id="btn">立即订阅</button>
+      <p id="msg" class="msg"></p>
+    </div>
+  </div>
+
+  <script>
+    const btn = document.getElementById('btn');
+    const msg = document.getElementById('msg');
+    btn.addEventListener('click', async () => {
+      const email = document.getElementById('email').value.trim();
+      if (!email) { msg.textContent='请输入邮箱'; msg.className='msg error'; return; }
+      btn.disabled = true; btn.textContent='订阅中...';
+      try {
+        const res = await fetch('/api/subscribe', {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({email})
+        });
+        const text = await res.text();
+        let data; try { data = text ? JSON.parse(text) : {}; } catch { data = { error:text }; }
+        if (res.ok) {
+          msg.textContent = data.message || '订阅成功，请查收确认邮件';
+          msg.className='msg success';
+          document.getElementById('email').value='';
+        } else {
+          msg.textContent = data.error || '订阅失败';
+          msg.className='msg error';
+        }
+      } catch (err) {
+        msg.textContent='网络错误，请重试'; msg.className='msg error';
+      } finally { btn.disabled=false; btn.textContent='立即订阅'; }
+    });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations()
+        .then(regs => regs.forEach(reg => reg.unregister()))
+        .catch(err => console.warn('SW unregister error', err));
+    }
+  </script>
+</body>
+</html>

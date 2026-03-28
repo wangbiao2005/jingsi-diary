@@ -1,0 +1,86 @@
+/* ═══════════════════════════════════════
+   订阅页 + 退订页 共用样式
+   ═══════════════════════════════════════ */
+
+/* ── 居中布局 ── */
+.sub-page {
+  position: relative; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  min-height: 100vh; padding: 68px 2rem 2rem;
+}
+
+/* ── 表单卡片 ── */
+.sub-card {
+  width: min(500px, 92vw);
+  background: var(--card-bg); backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-border); border-radius: 20px;
+  padding: 2.5rem; box-shadow: var(--shadow);
+  text-align: center;
+  animation: fadeUp 0.8s 0.2s both;
+}
+.sub-icon { font-size: 3rem; margin-bottom: 1rem; }
+.sub-card h1 {
+  font-family: var(--serif); font-size: 1.6rem; font-weight: 600;
+  margin-bottom: 0.6rem;
+}
+.sub-card .lead {
+  font-size: 0.88rem; color: var(--text-muted); line-height: 1.7;
+  margin-bottom: 1.5rem; font-weight: 300;
+}
+
+/* ── 优势列表 ── */
+.benefits {
+  display: flex; gap: 0.8rem; justify-content: center;
+  margin-bottom: 1.5rem; flex-wrap: wrap;
+}
+.benefit {
+  display: flex; align-items: center; gap: 0.4rem;
+  font-size: 0.78rem; color: var(--text-muted);
+  padding: 0.3rem 0.8rem; background: rgba(184,149,106,0.08);
+  border-radius: 16px;
+}
+.benefit .check { color: var(--gold); font-weight: 600; }
+
+/* ── 表单 ── */
+.sub-form { text-align: left; }
+.sub-input {
+  width: 100%; padding: 0.85rem 1.2rem;
+  background: rgba(255,255,255,0.5); border: 1px solid var(--glass-border);
+  border-radius: 12px; font-family: var(--sans); font-size: 0.92rem;
+  color: var(--text); outline: none; transition: all 0.2s;
+  margin-bottom: 0.8rem;
+}
+.sub-input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(184,149,106,0.15); }
+.sub-input::placeholder { color: var(--text-muted); }
+.sub-btn {
+  width: 100%; padding: 0.9rem;
+  background: linear-gradient(135deg, var(--gold), #a07838);
+  color: #fff; border: none; border-radius: 12px;
+  font-family: var(--sans); font-size: 0.9rem; font-weight: 500;
+  letter-spacing: 0.08em; cursor: pointer;
+  box-shadow: 0 4px 20px rgba(184,149,106,0.4); transition: all 0.3s var(--ease-out-expo);
+}
+.sub-btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(184,149,106,0.55); }
+.sub-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+.sub-msg {
+  margin-top: 0.8rem; font-size: 0.85rem; text-align: center;
+  min-height: 1.2em;
+}
+.sub-msg.success { color: var(--color-success); }
+.sub-msg.error { color: var(--color-error); }
+
+/* ── 退订专用红色调 ── */
+.unsub-btn {
+  background: linear-gradient(135deg, #b8924a, #a07838);
+  box-shadow: 0 4px 20px rgba(160,120,56,0.3);
+}
+.unsub-btn:hover:not(:disabled) { box-shadow: 0 6px 28px rgba(160,120,56,0.45); }
+
+/* ── 底部链接 ── */
+.sub-footer {
+  margin-top: 1.2rem; font-size: 0.78rem; color: var(--text-muted);
+}
+.sub-footer a {
+  color: var(--gold); text-decoration: none; transition: opacity 0.2s;
+}
+.sub-footer a:hover { opacity: 0.8; }

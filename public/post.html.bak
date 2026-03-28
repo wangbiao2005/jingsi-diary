@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" id="meta-desc" content="静思日记 - 个人日记与随感分享站">
+<meta name="keywords" content="静思日记,日记,文章,生活">
+<meta property="og:type" content="article">
+<meta property="og:title" id="og-title" content="静思日记">
+<meta property="og:description" id="og-desc" content="个人日记与随感分享">
+<meta property="og:image" id="og-image" content="">
+<meta property="og:url" id="og-url" content="">
+<meta property="og:site_name" content="静思日记">
+<title id="page-title">文章 - 静思日记</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --glass: rgba(255,252,245,0.22); --glass-border: rgba(255,255,255,0.38);
+  --gold: #c8a96e; --gold2: #e8c98a;
+  --text: #2c2820; --text-muted: #7a7060;
+  --card-bg: rgba(255,252,245,0.82);
+  --serif: 'Noto Serif SC', serif; --sans: 'Noto Sans SC', sans-serif;
+  --shadow: 0 8px 40px rgba(80,60,20,0.18);
+}
+[data-theme="dark"] {
+  --glass: rgba(20,16,10,0.45); --glass-border: rgba(255,255,255,0.12);
+  --text: #f0ead8; --text-muted: #a09070; --card-bg: rgba(20,16,10,0.82);
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { font-family: var(--sans); color: var(--text); min-height: 100vh; }
+
+#bg-layer { position: fixed; inset: 0; z-index: 0; background: radial-gradient(ellipse at 30% 60%, rgba(180,210,170,0.55) 0%, transparent 55%), radial-gradient(ellipse at 80% 20%, rgba(255,230,180,0.6) 0%, transparent 50%), linear-gradient(160deg, #f5edd8 0%, #ddebd4 40%, #c8dfc0 70%, #b8d4ae 100%); }
+.site-overlay { position: fixed; inset: 0; z-index: 1; background: rgba(255,252,245,0.25); pointer-events: none; }
+[data-theme="dark"] .site-overlay { background: rgba(10,8,6,0.45); }
+
+nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 3.5rem; height: 68px; background: var(--glass); backdrop-filter: blur(20px); border-bottom: 1px solid var(--glass-border); }
+.nav-logo { font-family: var(--serif); font-size: 1.3rem; font-weight: 600; color: var(--text); text-decoration: none; letter-spacing: 0.08em; }
+.nav-logo span { color: var(--gold); }
+.nav-back { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--text-muted); text-decoration: none; letter-spacing: 0.08em; transition: color 0.2s; }
+.nav-back:hover { color: var(--gold); }
+.theme-btn { width: 38px; height: 38px; border-radius: 50%; background: var(--glass); border: 1px solid var(--glass-border); display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 1rem; transition: all 0.2s; }
+.theme-btn:hover { background: rgba(200,169,110,0.25); border-color: var(--gold); }
+
+.post-wrap { position: relative; z-index: 2; max-width: 780px; margin: 0 auto; padding: 7rem 2rem 6rem; }
+.post-card { background: var(--card-bg); backdrop-filter: blur(24px) saturate(160%); border: 1px solid var(--glass-border); border-radius: 24px; overflow: hidden; box-shadow: var(--shadow); }
+.post-cover { width: 100%; max-height: 480px; object-fit: cover; display: block; }
+.post-cover-placeholder { width: 100%; height: 280px; display: flex; align-items: center; justify-content: center; font-size: 5rem; }
+.post-body { padding: 3rem 3.5rem 3.5rem; }
+.post-meta { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.8rem; flex-wrap: wrap; }
+.post-tag { font-size: 0.72rem; letter-spacing: 0.14em; color: var(--gold); text-transform: uppercase; padding: 0.25rem 0.8rem; border: 1px solid rgba(200,169,110,0.4); border-radius: 20px; }
+.post-date { font-size: 0.78rem; color: var(--text-muted); }
+.post-title { font-family: var(--serif); font-size: clamp(1.8rem, 4vw, 2.8rem); font-weight: 600; line-height: 1.3; margin-bottom: 2rem; color: var(--text); }
+.post-divider { width: 48px; height: 1px; background: var(--gold); margin-bottom: 2rem; opacity: 0.6; }
+.post-content { font-family: var(--serif); font-size: 1.05rem; line-height: 2; color: var(--text); font-weight: 300; }
+.post-content p { margin-bottom: 1.5em; }
+.post-media { margin-top: 2.5rem; }
+.post-media-title { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.12em; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+.post-media-title::before { content: ''; width: 16px; height: 1px; background: var(--gold); }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0.8rem; }
+.media-item { border-radius: 10px; overflow: hidden; aspect-ratio: 4/3; cursor: pointer; transition: transform 0.2s; }
+.media-item:hover { transform: scale(1.02); }
+.media-item img { width: 100%; height: 100%; object-fit: cover; }
+.media-item video { width: 100%; height: 100%; object-fit: cover; }
+
+.post-footer { padding: 2rem 3.5rem; border-top: 1px solid var(--glass-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.share-label { font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.1em; }
+.share-btns { display: flex; gap: 0.6rem; }
+.share-btn { padding: 0.4rem 1rem; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 20px; font-size: 0.75rem; color: var(--text-muted); cursor: pointer; transition: all 0.2s; letter-spacing: 0.06em; }
+.share-btn:hover { border-color: var(--gold); color: var(--gold); }
+.back-btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.6rem 1.4rem; background: linear-gradient(135deg, #c8a96e, #b8924a); color: white; text-decoration: none; border-radius: 20px; font-size: 0.8rem; letter-spacing: 0.1em; transition: all 0.2s; }
+.back-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(200,169,110,0.4); }
+
+.related-wrap { position: relative; z-index: 2; max-width: 780px; margin: 0 auto; padding: 0 2rem 5rem; }
+.related-title { font-family: var(--serif); font-size: 1.2rem; margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.6rem; }
+.related-title::before { content: ''; width: 20px; height: 1px; background: var(--gold); }
+.related-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.2rem; }
+.related-card { background: var(--card-bg); backdrop-filter: blur(16px); border: 1px solid var(--glass-border); border-radius: 14px; overflow: hidden; text-decoration: none; color: inherit; transition: transform 0.2s, box-shadow 0.2s; }
+.related-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); }
+.related-thumb { width: 100%; aspect-ratio: 16/9; object-fit: cover; display: block; }
+.related-thumb-placeholder { width: 100%; aspect-ratio: 16/9; display: flex; align-items: center; justify-content: center; font-size: 2rem; }
+.related-body { padding: 1rem 1.2rem; }
+.related-body h4 { font-family: var(--serif); font-size: 0.95rem; font-weight: 600; margin-bottom: 0.3rem; line-height: 1.4; }
+.related-body span { font-size: 0.72rem; color: var(--text-muted); }
+
+.error-state { text-align: center; padding: 6rem 2rem; }
+.error-state h2 { font-family: var(--serif); font-size: 2rem; margin-bottom: 1rem; color: var(--text-muted); }
+.error-state a { color: var(--gold); }
+
+#loading { text-align: center; padding: 10rem 2rem; font-family: var(--serif); font-size: 1.1rem; color: var(--text-muted); position: relative; z-index: 2; }
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+.fade-in { animation: fadeUp 0.8s 0.2s both; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: rgba(200,169,110,0.4); border-radius: 3px; }
+</style>
+</head>
+<body>
+<div id="bg-layer"></div>
+<div class="site-overlay"></div>
+
+<nav>
+  <a href="/" class="nav-logo">静<span>思</span>日记</a>
+  <ul class="nav-menu" style="display:flex; gap:2.2rem; list-style:none; margin:0; padding:0;">
+    <li><a href="/" style="font-size:0.85rem;color:var(--text);text-decoration:none;opacity:0.8;transition:all 0.2s;letter-spacing:0.08em;">首页</a></li>
+    <li><a href="/posts" style="font-size:0.85rem;color:var(--text);text-decoration:none;opacity:0.8;transition:all 0.2s;letter-spacing:0.08em;">日记</a></li>
+    <li><a href="/about" style="font-size:0.85rem;color:var(--text);text-decoration:none;opacity:0.8;transition:all 0.2s;letter-spacing:0.08em;">关于我</a></li>
+    <li><a href="/subscribe" style="font-size:0.85rem;color:var(--text);text-decoration:none;opacity:0.8;transition:all 0.2s;letter-spacing:0.08em;">订阅</a></li>
+  </ul>
+  <button class="theme-btn" id="theme-btn">🌙</button>
+</nav>
+
+<div id="loading">✦ 加载中……</div>
+<div id="content" style="display:none"></div>
+
+<script>
+document.getElementById('theme-btn').addEventListener('click', () => {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  document.documentElement.setAttribute('data-theme', dark ? 'light' : 'dark');
+  document.getElementById('theme-btn').textContent = dark ? '🌙' : '☀️';
+});
+
+const tagEmojis = { '生活随笔':'🌿','旅行日记':'✈️','读书笔记':'📖','城市速写':'🌃','四季更迭':'🍂','人间烟火':'☕' };
+const tagBg = { '生活随笔':'linear-gradient(135deg,#f0e8d0,#d4e8c8)','旅行日记':'linear-gradient(135deg,#d0e0f0,#e8f0f8)','读书笔记':'linear-gradient(135deg,#e8d4c0,#f5e8d8)','城市速写':'linear-gradient(135deg,#1a2030,#2d3a50)','四季更迭':'linear-gradient(135deg,#f0d8e0,#f8e8d0)','人间烟火':'linear-gradient(135deg,#ede0c8,#f8f0e0)' };
+
+function formatDate(str) {
+  const d = new Date(str);
+  return `${d.getFullYear()}年${d.getMonth()+1}月${d.getDate()}日`;
+}
+
+async function loadPost() {
+  const id = location.pathname.split('/').pop();
+  try {
+    const [post, related] = await Promise.all([
+      fetch(`/api/posts/${id}`).then(r => { if (!r.ok) throw r; return r.json(); }),
+      fetch(`/api/posts?limit=4`).then(r => r.json())
+    ]);
+    
+    // SEO 动态更新 meta 标签
+    document.getElementById('page-title').textContent = `${post.title} · 静思日记`;
+    document.getElementById('meta-desc').content = post.summary || post.content.slice(0, 160);
+    document.getElementById('og-title').content = post.title;
+    document.getElementById('og-desc').content = post.summary || post.content.slice(0, 160);
+    document.getElementById('og-url').content = window.location.href;
+    if (post.cover) document.getElementById('og-image').content = post.cover;
+    
+    const media = JSON.parse(post.media || '[]');
+    const images = media.filter(m => m.type === 'image');
+    const videos = media.filter(m => m.type === 'video');
+
+    // cover
+    const coverHTML = post.cover
+      ? `<img class="post-cover" src="${post.cover}" alt="${post.title}">`
+      : `<div class="post-cover-placeholder" style="background:${tagBg[post.tag]||'linear-gradient(135deg,#f0e8d0,#d4e8c8)'}">${tagEmojis[post.tag]||'✦'}</div>`;
+
+    // content paragraphs
+    const paragraphs = post.content.split(/\n\n+/).map(p => `<p>${p.replace(/\n/g,'<br>')}</p>`).join('');
+
+    // media gallery
+    let mediaHTML = '';
+    if (images.length > 1 || videos.length > 0) {
+      const items = [...images.slice(1), ...videos].map(m =>
+        m.type === 'image'
+          ? `<div class="media-item"><img src="${m.url}" alt=""></div>`
+          : `<div class="media-item"><video src="${m.url}" controls preload="metadata"></video></div>`
+      ).join('');
+      if (items) mediaHTML = `<div class="post-media"><p class="post-media-title">附件媒体</p><div class="media-grid">${items}</div></div>`;
+    }
+
+    // related posts
+    const relatedPosts = related.posts.filter(p => p.id != post.id).slice(0, 2);
+    const relatedHTML = relatedPosts.map(p => {
+      const thumb = p.cover ? `<img class="related-thumb" src="${p.cover}" alt="">` : `<div class="related-thumb-placeholder" style="background:${tagBg[p.tag]||'linear-gradient(135deg,#f0e8d0,#d4e8c8)'}">${tagEmojis[p.tag]||'✦'}</div>`;
+      return `<a class="related-card" href="/post/${p.id}">${thumb}<div class="related-body"><h4>${p.title}</h4><span>${formatDate(p.created_at)}</span></div></a>`;
+    }).join('');
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+    document.getElementById('content').innerHTML = `
+      <div class="post-wrap fade-in">
+        <article class="post-card">
+          ${coverHTML}
+          <div class="post-body">
+            <div class="post-meta">
+              <span class="post-tag">${post.tag}</span>
+              <span class="post-date">${formatDate(post.created_at)}</span>
+            </div>
+            <h1 class="post-title">${post.title}</h1>
+            <div class="post-divider"></div>
+            <div class="post-content">${paragraphs}</div>
+            ${mediaHTML}
+          </div>
+          <div class="post-footer">
+            <div>
+              <p class="share-label">分享这篇文章</p>
+              <div class="share-btns">
+                <button class="share-btn" onclick="navigator.clipboard.writeText(location.href);this.textContent='✓ 已复制'">复制链接</button>
+                <button class="share-btn">微博</button>
+                <button class="share-btn">微信</button>
+              </div>
+            </div>
+            <a href="/" class="back-btn">← 返回首页</a>
+          </div>
+        </article>
+      </div>
+      ${relatedHTML ? `<div class="related-wrap fade-in"><p class="related-title">你可能也喜欢</p><div class="related-grid">${relatedHTML}</div></div>` : ''}
+    `;
+  } catch {
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('content').style.display = 'block';
+    document.getElementById('content').innerHTML = `<div class="error-state"><h2>文章不存在</h2><p><a href="/">← 返回首页</a></p></div>`;
+  }
+}
+
+loadPost();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.getRegistrations()
+    .then(regs => regs.forEach(reg => reg.unregister()))
+    .catch(err => console.warn('SW unregister error', err));
+}
+</script>
+</body>
+</html>

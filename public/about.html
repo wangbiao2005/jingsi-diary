@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="关于静思日记 - 林晓雨的个人日记与随感分享站">
+<title>关于 - 静思日记</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/about.css">
+</head>
+<body>
+<a href="#main-content" class="skip-link">跳到内容</a>
+<div id="bg-layer"></div>
+<div class="site-overlay"></div>
+
+<nav id="nav" role="navigation" aria-label="主导航">
+  <a href="/" class="nav-logo">静<span>思</span>日记</a>
+  <ul class="nav-menu">
+    <li><a href="/">首页</a></li>
+    <li><a href="/posts">日记</a></li>
+    <li><a href="/about">关于我</a></li>
+    <li><a href="/subscribe">订阅</a></li>
+    <li><a href="/unsubscribe">退订</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="theme-btn" aria-label="切换主题"></button>
+    <button class="hamburger" id="hamburger" aria-label="打开菜单"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<div class="mobile-drawer" id="mobile-drawer">
+  <a href="/">首页</a>
+  <a href="/posts">日记</a>
+  <a href="/about">关于我</a>
+  <a href="/subscribe">订阅</a>
+  <a href="/unsubscribe">退订</a>
+</div>
+
+<div class="page-wrap" role="main">
+  <!-- 作者卡片 -->
+  <div class="about-hero">
+    <div class="about-avatar">🌿</div>
+    <h1 class="about-name">林晓雨</h1>
+    <p class="about-bio">用文字丈量世界，以静思记录生活。<br>热爱阅读、写作与自然，相信文字能承载最真实的情感。</p>
+  </div>
+
+  <div class="about-divider"></div>
+
+  <!-- 关于本站 -->
+  <div class="about-section">
+    <h2>关于本站</h2>
+    <p class="about-text">静思日记是一个个人随笔分享平台，旨在记录日常生活中的点滴感悟、阅读心得与灵感碎片。这里没有喧哗和浮躁，只有安静的文字与真诚的表达。每一篇日记都是对当下的珍视，对时光的挽留。</p>
+  </div>
+
+  <!-- 功能特色 -->
+  <div class="about-section">
+    <h2>功能特色</h2>
+    <div class="feature-grid">
+      <a href="/" class="feature-card glass-card">
+        <div class="feature-icon">📝</div>
+        <h3>随心书写</h3>
+        <p>支持多标签分类，图片与视频附件上传</p>
+      </a>
+      <a href="/posts?focus=search" class="feature-card glass-card">
+        <div class="feature-icon">🔍</div>
+        <h3>全文搜索</h3>
+        <p>基于 FTS5 的全文搜索，快速定位任意文章</p>
+      </a>
+      <a href="/subscribe" class="feature-card glass-card">
+        <div class="feature-icon">✉️</div>
+        <h3>邮件订阅</h3>
+        <p>订阅后自动收到新文章推送，不错过每段文字</p>
+      </a>
+      <div class="feature-card glass-card" id="toggle-theme-card">
+        <div class="feature-icon">🌙</div>
+        <h3>深色模式</h3>
+        <p>支持明暗主题切换，夜间阅读更加舒适</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 联系方式 -->
+  <div class="about-section">
+    <h2>联系方式</h2>
+    <div class="contact-row">
+      <a class="contact-item" href="mailto:hello@jingsidiary.com">📧 hello@jingsidiary.com</a>
+      <a class="contact-item" href="/" target="_blank" rel="noopener">🌐 jingsidiary.com</a>
+      <span class="contact-item">💬 微信公众号：静思日记</span>
+    </div>
+  </div>
+
+  <!-- CTA -->
+  <div class="about-cta">
+    <a href="/subscribe" class="about-cta-btn">订阅我的日记</a>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-logo">静思日记</div>
+  <div class="footer-copy">© 2026 林晓雨 · 用文字丈量世界</div>
+  <div class="footer-social">
+    <a class="social-icon" aria-label="网站"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></a>
+    <a class="social-icon" aria-label="消息"><svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></a>
+    <a class="social-icon" aria-label="相册"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></a>
+    <a class="social-icon" aria-label="邮件"><svg viewBox="0 0 24 24"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg></a>
+  </div>
+</footer>
+
+<div class="toast-container" id="toast-container"></div>
+<script src="/js/app.js"></script>
+<script>
+document.getElementById('toggle-theme-card').addEventListener('click', function () {
+  var btn = document.getElementById('theme-btn');
+  if (btn) btn.click();
+});
+</script>
+</body>
+</html>

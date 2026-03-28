@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="退订静思日记 - 取消邮件订阅">
+  <meta name="keywords" content="静思日记,退订,邮件">
+  <title>退订 - 静思日记</title>
+  <style>
+    :root {
+      --gold: #c8a96e;
+      --text: #2c2820;
+      --text-muted: #7a7060;
+      --glass: rgba(255,252,245,0.22);
+      --glass-border: rgba(255,255,255,0.38);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Noto Sans SC', sans-serif; background: #f8f7f2; color: #2a2a2a; }
+    
+    nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 3.5rem; height: 68px; background: var(--glass); backdrop-filter: blur(20px); border-bottom: 1px solid var(--glass-border); }
+    .nav-logo { font-family: 'Noto Serif SC', serif; font-size: 1.3rem; font-weight: 600; color: var(--text); text-decoration: none; letter-spacing: 0.08em; }
+    .nav-logo span { color: var(--gold); }
+    .nav-menu { display: flex; gap: 2.2rem; list-style: none; }
+    .nav-menu a { font-size: 0.85rem; color: var(--text); text-decoration: none; opacity: 0.8; transition: all 0.2s; letter-spacing: 0.08em; }
+    .nav-menu a:hover { opacity: 1; color: var(--gold); }
+    
+    .container { display: flex; align-items: center; justify-content: center; min-height: 100vh; padding: 0 2rem; padding-top: 68px; }
+    .card { width: min(520px, 92vw); background: #fff; border-radius: 14px; box-shadow: 0 12px 26px rgba(40,35,25,0.12); padding: 26px; }
+    h1 { font-size: 1.4rem; margin-bottom: 0.6rem; }
+    p { margin-bottom: 1rem; line-height: 1.6; color: #555; }
+    input { width: 100%; padding: 0.8rem 12px; border: 1px solid #d9d6ce; border-radius: 8px; margin-bottom: 0.8rem; font-size: 0.95rem; }
+    button { width: 100%; padding: 0.8rem; border: none; border-radius: 8px; color: #fff; background: var(--gold); font-size: 0.95rem; cursor: pointer; transition: opacity 0.2s; }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.65; cursor: not-allowed; }
+    .message { margin-top: 0.7rem; font-size: 0.9rem; }
+    .message.success { color: #2f8a49; }
+    .message.error { color: #c03; }
+  </style>
+</head>
+<body>
+  <nav>
+    <a href="/" class="nav-logo">静<span>思</span>日记</a>
+    <ul class="nav-menu">
+      <li><a href="/">首页</a></li>
+      <li><a href="/posts">日记</a></li>
+      <li><a href="/about">关于我</a></li>
+      <li><a href="/subscribe">订阅</a></li>
+      <li><a href="/unsubscribe">退订</a></li>
+    </ul>
+  </nav>
+  
+  <div class="container">
+    <div class="card">
+      <h1>退订 静思日记</h1>
+      <p>你可以在此输入电子邮箱，取消后续所有邮件推送。</p>
+      <input id="email" type="email" placeholder="请输入邮箱地址" />
+      <button id="btn">确认退订</button>
+      <p class="message" id="msg"></p>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const tokenParam = params.get('token');
+    const emailParam = params.get('email');
+
+    const emailInput = document.getElementById('email');
+    const btn = document.getElementById('btn');
+    const msg = document.getElementById('msg');
+
+    // 如果有 token 参数，自动执行退订
+    if (tokenParam) {
+      emailInput.style.display = 'none';
+      btn.textContent = '退订中...';
+      btn.disabled = true;
+      (async () => {
+        try {
+          const res = await fetch('/api/unsubscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: tokenParam })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            msg.textContent = data.message || '退订成功';
+            msg.className = 'message success';
+            btn.textContent = '已退订';
+            localStorage.removeItem('subscribed');
+            localStorage.removeItem('subscribedEmail');
+          } else {
+            msg.textContent = data.error || '退订失败';
+            msg.className = 'message error';
+            btn.textContent = '退订失败';
+          }
+        } catch (err) {
+          msg.textContent = '网络错误，请稍后再试';
+          msg.className = 'message error';
+          btn.textContent = '退订失败';
+        }
+      })();
+    } else {
+      if (emailParam) emailInput.value = decodeURIComponent(emailParam);
+
+      btn.addEventListener('click', async () => {
+        const email = emailInput.value.trim();
+        if (!email) { msg.textContent = '请输入邮箱地址'; msg.className = 'message error'; return; }
+        try {
+          btn.disabled = true;
+          btn.textContent = '处理中...';
+          const res = await fetch('/api/unsubscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            msg.textContent = data.message || '退订成功';
+            msg.className = 'message success';
+            localStorage.removeItem('subscribed');
+            localStorage.removeItem('subscribedEmail');
+          } else {
+            msg.textContent = data.error || '退订失败，请重试';
+            msg.className = 'message error';
+          }
+        } catch (err) {
+          msg.textContent = '网络错误，请稍后再试';
+          msg.className = 'message error';
+        } finally {
+          btn.disabled = false;
+          btn.textContent = '确认退订';
+        }
+      });
+    }
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations()
+        .then(regs => regs.forEach(reg => reg.unregister()))
+        .catch(err => console.warn('SW unregister error', err));
+    }
+  </script>
+</body>
+</html>
