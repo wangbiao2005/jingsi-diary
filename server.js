@@ -386,6 +386,54 @@ app.post('/api/upload-bg', authMiddleware, upload.single('file'), async (req, re
   res.json({ url: finalUrl });
 });
 
+// POST /api/ai-assist（AI 写作辅助，需要认证）
+app.post('/api/ai-assist', authMiddleware, express.json(), async (req, res) => {
+  const apiKey = process.env.AI_API_KEY;
+  const apiUrl = process.env.AI_API_URL || 'https://api.deepseek.com/v1/chat/completions';
+  const model = process.env.AI_MODEL || 'deepseek-chat';
+  if (!apiKey) return res.status(500).json({ error: '未配置 AI_API_KEY' });
+
+  const { content, action } = req.body;
+  if (!content || !action) return res.status(400).json({ error: '缺少 content 或 action' });
+  if (content.length > 8000) return res.status(400).json({ error: '内容过长，请缩短后重试' });
+
+  const prompts = {
+    polish: '你是一位文学编辑。请润色以下中文文章，保持原意，让文字更流畅优美，提升可读性。只返回润色后的文章正文，不需要任何解释。',
+    expand: '你是一位文学创作助手。请在保持原意的基础上，将以下内容扩写得更丰富、更有画面感和细节。只返回扩写后的正文，不需要任何解释。',
+    summarize: '请为以下文章生成一段 80 字以内的简洁摘要，直接返回摘要文字，不需要前缀和解释。',
+    continue: '你是一位文学创作助手。请根据以下文章内容，自然地续写下去，保持风格一致。只返回续写部分，不需要任何解释。'
+  };
+  const systemPrompt = prompts[action];
+  if (!systemPrompt) return res.status(400).json({ error: '不支持的 action' });
+
+  try {
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${apiKey}` },
+      body: JSON.stringify({
+        model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content }
+        ],
+        max_tokens: 2000,
+        temperature: 0.7
+      })
+    });
+    if (!response.ok) {
+      const errText = await response.text();
+      logger.error(`AI API 错误: ${response.status} ${errText}`);
+      return res.status(502).json({ error: 'AI 服务暂不可用' });
+    }
+    const data = await response.json();
+    const result = data.choices?.[0]?.message?.content || '';
+    res.json({ result });
+  } catch (err) {
+    logger.error(`AI 请求失败: ${err.message}`);
+    res.status(502).json({ error: 'AI 服务请求失败' });
+  }
+});
+
 // GET /api/posts（带 ETag 条件请求）
 app.get('/api/posts', (req, res) => {
   const { page = 1, limit = 6, tag } = req.query;

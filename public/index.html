@@ -46,11 +46,11 @@
         背景
       </button>
       <div class="bg-options" id="bg-options">
-        <div class="bg-option" onclick="resetBg()">
+        <div class="bg-option" id="bg-reset-btn">
           <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 5 5 0 0 0 0 10"/></svg>
           默认背景
         </div>
-        <div class="bg-option" onclick="document.getElementById('bg-file-input').click()">
+        <div class="bg-option" id="bg-upload-btn">
           <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           上传背景
         </div>
@@ -180,6 +180,11 @@
         <button type="button" data-md="code" title="代码块">&lt;/&gt;</button>
         <button type="button" data-md="link" title="链接">🔗</button>
         <button type="button" data-md="preview" title="预览" id="md-preview-toggle">预览</button>
+        <span class="md-toolbar-sep"></span>
+        <button type="button" data-ai="polish" title="AI 润色" class="ai-btn">✨ 润色</button>
+        <button type="button" data-ai="expand" title="AI 扩写" class="ai-btn">📝 扩写</button>
+        <button type="button" data-ai="continue" title="AI 续写" class="ai-btn">📖 续写</button>
+        <button type="button" data-ai="summarize" title="生成摘要" class="ai-btn">📋 摘要</button>
       </div>
       <div class="md-editor-wrap">
         <textarea class="form-textarea" id="post-content" placeholder="写下今天的故事……支持 Markdown 语法。&#10;&#10;# 标题&#10;**加粗** *斜体*&#10;> 引用&#10;- 列表"></textarea>

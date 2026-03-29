@@ -220,6 +220,44 @@
         if (e.ctrlKey && e.key === 'b') { e.preventDefault(); insertMd('**', '**', '加粗文字'); }
         if (e.ctrlKey && e.key === 'i') { e.preventDefault(); insertMd('*', '*', '斜体文字'); }
       });
+
+      // ── AI 写作辅助 ──
+      toolbar.addEventListener('click', function (e) {
+        var aiBtn = e.target.closest('[data-ai]');
+        if (!aiBtn) return;
+        var action = aiBtn.getAttribute('data-ai');
+        var text = textarea.value.trim();
+        if (!text) { showToast('请先写一些内容', 'error'); return; }
+
+        var allAiBtns = toolbar.querySelectorAll('.ai-btn');
+        allAiBtns.forEach(function (b) { b.classList.add('loading'); });
+        var origText = aiBtn.textContent;
+        aiBtn.textContent = '处理中…';
+
+        fetch('/api/ai-assist', {
+          method: 'POST',
+          headers: Object.assign({ 'Content-Type': 'application/json' }, authHeaders()),
+          body: JSON.stringify({ content: text, action: action })
+        }).then(function (r) { return r.json(); })
+          .then(function (data) {
+            if (data.error) { showToast(data.error, 'error'); return; }
+            if (action === 'summarize') {
+              showToast('摘要已复制到剪贴板');
+              navigator.clipboard.writeText(data.result).catch(function () {});
+              return;
+            }
+            if (action === 'continue') {
+              textarea.value = text + '\n\n' + data.result;
+            } else {
+              textarea.value = data.result;
+            }
+            showToast('AI ' + (action === 'polish' ? '润色' : action === 'expand' ? '扩写' : '续写') + '完成');
+          }).catch(function () { showToast('AI 请求失败', 'error'); })
+          .finally(function () {
+            allAiBtns.forEach(function (b) { b.classList.remove('loading'); });
+            aiBtn.textContent = origText;
+          });
+      });
     })();
 
     // ── 发布文章（含认证头） ──
@@ -360,6 +398,12 @@
     });
 
     // ── 背景管理 ──
+    function resetBg() {
+      var bg = document.getElementById('bg-image');
+      bg.style.backgroundImage = ''; bg.classList.remove('loaded');
+      document.getElementById('bg-layer').style.opacity = '1';
+      localStorage.removeItem('bgImage');
+    }
     document.getElementById('bg-file-input').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return;
       var fd = new FormData(); fd.append('file', f);
@@ -376,6 +420,14 @@
         }).catch(function () { showToast('背景上传失败', 'error'); });
     });
 
+    document.getElementById('bg-upload-btn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      document.getElementById('bg-file-input').click();
+    });
+    document.getElementById('bg-reset-btn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      resetBg();
+    });
     document.getElementById('bg-menu').addEventListener('click', function (e) {
       e.stopPropagation();
       document.getElementById('bg-options').classList.toggle('show');
@@ -468,11 +520,4 @@
     loadPosts(); loadTags(); loadRecent(); updateAdminUI();
   });
 
-  // 暴露 resetBg 供内联 onclick 使用
-  window.resetBg = function () {
-    var bg = document.getElementById('bg-image');
-    bg.style.backgroundImage = ''; bg.classList.remove('loaded');
-    document.getElementById('bg-layer').style.opacity = '1';
-    localStorage.removeItem('bgImage');
-  };
 })();

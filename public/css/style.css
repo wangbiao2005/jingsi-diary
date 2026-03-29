@@ -243,7 +243,7 @@ select.form-input { cursor: pointer; }
 
 /* ── Markdown 编辑器 ── */
 .md-toolbar {
-  display: flex; gap: 2px; padding: 4px 6px;
+  display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px;
   background: rgba(255,252,245,0.6); border: 1px solid var(--glass-border);
   border-bottom: none; border-radius: 10px 10px 0 0;
 }
@@ -255,6 +255,10 @@ select.form-input { cursor: pointer; }
 }
 .md-toolbar button:hover { background: rgba(184,149,106,0.15); color: var(--text); }
 .md-toolbar button.active { background: var(--gold); color: #fff; }
+.md-toolbar-sep { width: 1px; background: var(--glass-border); margin: 2px 4px; }
+.md-toolbar .ai-btn { color: var(--gold); font-size: 0.75rem; }
+.md-toolbar .ai-btn:hover { background: rgba(184,149,106,0.2); }
+.md-toolbar .ai-btn.loading { opacity: 0.5; pointer-events: none; }
 .md-editor-wrap { position: relative; }
 .md-editor-wrap .form-textarea { border-radius: 0 0 10px 10px; }
 .md-preview {
