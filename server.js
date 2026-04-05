@@ -152,6 +152,9 @@ if (!process.env.EMAIL_HOST || !process.env.EMAIL_USER || !process.env.EMAIL_PAS
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Railway / 反向代理环境下信任一层代理，让 req.ip 取到真实客户端 IP
+app.set('trust proxy', 1);
+
 // 日志配置
 const logger = winston.createLogger({
   level: 'info',
@@ -270,6 +273,10 @@ const writeLimiter = rateLimit({
   max: isDev ? 500 : 50,
   message: '请求过于频繁，请稍后再试'
 });
+// 拦截不存在的旧路由，防止垃圾请求消耗限流配额
+app.use('/api/subscribe', (req, res) => res.status(404).json({ error: 'Not found' }));
+app.use('/api/newsletter', (req, res) => res.status(404).json({ error: 'Not found' }));
+
 app.use('/api/', function (req, res, next) {
   if (req.method === 'GET') return readLimiter(req, res, next);
   return writeLimiter(req, res, next);
