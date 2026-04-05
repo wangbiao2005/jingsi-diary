@@ -35,7 +35,11 @@
 }
 
 /* ── 文章卡片 ── */
-.post-card-list { display: flex; flex-direction: column; gap: 1.2rem; }
+.post-card-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.4rem;
+}
 .post-item {
   background: var(--card-bg); backdrop-filter: blur(16px) saturate(150%);
   border: 1px solid var(--glass-border); border-radius: 14px;
@@ -138,4 +142,16 @@
 .no-result::before {
   content: '✦'; display: block; font-size: 2.5rem;
   margin-bottom: 1rem; opacity: 0.3;
+}
+
+/* ── 响应式 ── */
+@media (max-width: 768px) {
+  .post-card-list {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+@media (max-width: 480px) {
+  .search-bar { padding: 0.5rem 0.8rem; }
+  .post-item { padding: 1.2rem 1.3rem; }
 }

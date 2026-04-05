@@ -61,7 +61,7 @@
 
 /* ── 主布局 ── */
 .main-wrap {
-  position: relative; z-index: 2; max-width: 1240px; margin: 0 auto;
+  position: relative; z-index: 2; max-width: 1200px; margin: 0 auto;
   padding: 3rem 2rem 4rem; display: grid; grid-template-columns: 1fr 300px; gap: 2.5rem;
 }
 .cards-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1.5rem; }
@@ -198,32 +198,6 @@
 .recent-info h4 { font-family: var(--serif); font-size: 0.83rem; line-height: 1.5; margin-bottom: 0.2rem; }
 .recent-info span { font-size: 0.68rem; color: var(--text-muted); }
 
-/* ── 侧栏订阅 ── */
-.subscribe-form { display: flex; flex-direction: column; gap: 0.6rem; }
-.subscribe-input {
-  padding: 0.6rem 0.9rem; background: rgba(255,255,255,0.5);
-  border: 1px solid var(--glass-border); border-radius: 8px;
-  font-family: var(--sans); font-size: 0.8rem; color: var(--text);
-  outline: none; transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
-}
-[data-theme="dark"] .subscribe-input { background: rgba(40,40,46,0.5); }
-.subscribe-input:focus { border-color: var(--gold); box-shadow: 0 0 0 2px rgba(184,149,106,0.15); }
-.subscribe-input.error { border-color: var(--color-error); }
-.subscribe-input::placeholder { color: var(--text-muted); }
-.subscribe-btn {
-  padding: 0.6rem; background: linear-gradient(135deg, var(--gold), #a07838);
-  color: white; border: none; border-radius: 8px;
-  font-family: var(--sans); font-size: 0.8rem; letter-spacing: 0.08em;
-  cursor: pointer; transition: all var(--duration-fast);
-}
-.subscribe-btn:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
-.subscribe-btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
-.subscribe-message { font-size: 0.73rem; margin-top: 0.4rem; opacity: 0; transition: opacity 0.3s; }
-.subscribe-message.success { color: var(--color-success); opacity: 1; }
-.subscribe-message.error { color: var(--color-error); opacity: 1; }
-.unsubscribe-link { font-size: 0.68rem; color: var(--text-muted); text-decoration: none; margin-top: 0.4rem; transition: color var(--duration-fast); }
-.unsubscribe-link:hover { color: var(--gold); }
-
 /* ── FAB + 上传 ── */
 .fab {
   position: fixed; bottom: 2rem; right: 2rem; z-index: 200;
@@ -285,15 +259,17 @@
 
 /* ── 响应式 ── */
 @media (max-width: 960px) {
-  .main-wrap { grid-template-columns: 1fr; }
+  .main-wrap { grid-template-columns: 1fr; padding: 2.5rem 1.5rem 3rem; }
   .masonry { grid-template-columns: repeat(2, 1fr); }
   .sidebar { display: none; }
 }
 @media (max-width: 768px) {
   .hero { min-height: 50vh; padding: 4rem 1.5rem 2rem; }
   .main-wrap { padding: 2rem 1.2rem; }
+  .masonry { grid-template-columns: 1fr; }
   .fab { bottom: 1.5rem; right: 1.5rem; width: 48px; height: 48px; }
 }
-@media (max-width: 600px) {
-  .masonry { grid-template-columns: 1fr; }
+@media (max-width: 480px) {
+  .hero { min-height: 42vh; padding: 3rem 1rem 1.5rem; }
+  .main-wrap { padding: 1.5rem 1rem; }
 }

@@ -92,7 +92,7 @@
         (typeof navigator.share === 'function' ? '<button class="share-btn" id="share-native">分享</button>' : '') +
         '</div></div>' +
         '<div class="post-footer-right">' +
-        (isLoggedIn() ? '<button class="post-delete-btn" id="delete-post" data-id="' + post.id + '">删除文章</button>' : '') +
+        (isAdmin() ? '<button class="post-delete-btn" id="delete-post" data-id="' + post.id + '">删除文章</button>' : '') +
         '<a href="/" class="back-btn">← 返回首页</a></div></div></article></div>' +
         (relatedHTML ? '<div class="related-wrap fade-in"><p class="related-title">你可能也喜欢</p><div class="related-grid">' + relatedHTML + '</div></div>' : '');
 

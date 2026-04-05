@@ -99,6 +99,6 @@ a.contact-item, a.contact-item:visited, a.contact-item:active,
 }
 .about-cta-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(184,149,106,0.55); }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
   .feature-grid { grid-template-columns: 1fr; }
 }

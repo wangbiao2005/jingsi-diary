@@ -33,67 +33,68 @@ db.exec(`
     FOREIGN KEY (post_id) REFERENCES posts(id) ON DELETE CASCADE
   );
 
-  CREATE TABLE IF NOT EXISTS subscribers (
+  CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    email TEXT NOT NULL UNIQUE,
-    confirmed INTEGER DEFAULT 0,
-    subscribed_at TEXT,
-    confirmed_at TEXT,
-    unsubscribe_token TEXT
+    email TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    nickname TEXT DEFAULT '',
+    role TEXT DEFAULT 'user',
+    avatar TEXT DEFAULT '',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
 
-  CREATE TABLE IF NOT EXISTS pending_subscribers (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    email TEXT NOT NULL UNIQUE,
-    token TEXT NOT NULL,
-    expires_at INTEGER NOT NULL,
-    requested_at TEXT
-  );
-
-  CREATE TABLE IF NOT EXISTS send_failures (
+  CREATE TABLE IF NOT EXISTS verify_codes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     email TEXT NOT NULL,
-    error TEXT,
-    created_at TEXT
+    code TEXT NOT NULL,
+    type TEXT DEFAULT 'register',
+    expires_at DATETIME NOT NULL,
+    used INTEGER DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );
+
+  CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
+  CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
+  CREATE INDEX IF NOT EXISTS idx_verify_codes_email ON verify_codes(email, type, used);
 
   CREATE TABLE IF NOT EXISTS app_state (
     key TEXT PRIMARY KEY,
     value TEXT
   );
 
-  CREATE TABLE IF NOT EXISTS email_jobs (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    job_type TEXT NOT NULL,
-    subject TEXT NOT NULL,
-    recipient_email TEXT NOT NULL,
-    html_body TEXT NOT NULL,
-    status TEXT DEFAULT 'pending',
-    attempts INTEGER DEFAULT 0,
-    max_attempts INTEGER DEFAULT 3,
-    last_error TEXT,
-    batch_id TEXT,
-    created_at TEXT NOT NULL,
-    updated_at TEXT
-  );
-
-  CREATE INDEX IF NOT EXISTS idx_email_jobs_batch ON email_jobs(batch_id);
-  CREATE INDEX IF NOT EXISTS idx_email_jobs_status ON email_jobs(status);
-
-  CREATE TABLE IF NOT EXISTS email_batches (
-    id TEXT PRIMARY KEY,
-    job_type TEXT NOT NULL,
-    total INTEGER NOT NULL,
-    sent INTEGER DEFAULT 0,
-    failed INTEGER DEFAULT 0,
-    status TEXT DEFAULT 'processing',
-    created_at TEXT NOT NULL,
-    completed_at TEXT
-  );
-
   CREATE INDEX IF NOT EXISTS idx_posts_deleted_at ON posts(deleted_at);
   CREATE INDEX IF NOT EXISTS idx_posts_tag_deleted ON posts(tag, deleted_at);
   CREATE INDEX IF NOT EXISTS idx_media_post_id ON media(post_id);
+
+  CREATE TABLE IF NOT EXISTS gallery (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL,
+    name TEXT DEFAULT '',
+    description TEXT DEFAULT '',
+    uploaded_by INTEGER REFERENCES users(id),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS videos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL,
+    name TEXT DEFAULT '',
+    description TEXT DEFAULT '',
+    cover TEXT DEFAULT '',
+    uploaded_by INTEGER REFERENCES users(id),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
+
+  CREATE TABLE IF NOT EXISTS music (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    url TEXT NOT NULL,
+    name TEXT DEFAULT '',
+    artist TEXT DEFAULT '',
+    cover TEXT DEFAULT '',
+    uploaded_by INTEGER REFERENCES users(id),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+  );
 `);
 
 // ── FTS5 全文索引（trigram 适配中文） ─────────────
@@ -145,6 +146,33 @@ if (!getState.get('consecutiveFailCount')) {
 
 // ── 预编译语句 ───────────────────────────────────
 const stmts = {
+  // users
+  getUserByEmail: db.prepare('SELECT * FROM users WHERE email = ?'),
+  getUserById: db.prepare('SELECT id, email, nickname, role, avatar, created_at, updated_at FROM users WHERE id = ?'),
+  getUserByIdWithPassword: db.prepare('SELECT id, email, nickname, role, avatar, password_hash, created_at, updated_at FROM users WHERE id = ?'),
+  insertUser: db.prepare(`
+    INSERT INTO users (email, password_hash, nickname, role, created_at, updated_at)
+    VALUES (@email, @password_hash, @nickname, @role, @created_at, @updated_at)
+  `),
+  updateUserProfile: db.prepare(`
+    UPDATE users SET nickname = @nickname, avatar = @avatar, updated_at = @updated_at WHERE id = @id
+  `),
+  updateUserPassword: db.prepare(`
+    UPDATE users SET password_hash = @password_hash, updated_at = @updated_at WHERE id = @id
+  `),
+
+  // verify_codes
+  insertVerifyCode: db.prepare(`
+    INSERT INTO verify_codes (email, code, type, expires_at, created_at)
+    VALUES (@email, @code, @type, @expires_at, @created_at)
+  `),
+  getLatestVerifyCode: db.prepare(`
+    SELECT * FROM verify_codes WHERE email = ? AND type = ? AND used = 0
+    ORDER BY created_at DESC LIMIT 1
+  `),
+  markVerifyCodeUsed: db.prepare('UPDATE verify_codes SET used = 1 WHERE id = ?'),
+  cleanExpiredCodes: db.prepare('DELETE FROM verify_codes WHERE expires_at < ? OR used = 1'),
+
   // posts
   getPosts: db.prepare('SELECT * FROM posts WHERE deleted_at IS NULL ORDER BY id DESC'),
   getPostsByTag: db.prepare('SELECT * FROM posts WHERE deleted_at IS NULL AND tag = ? ORDER BY id DESC'),
@@ -182,29 +210,6 @@ const stmts = {
   insertMedia: db.prepare('INSERT INTO media (post_id, type, url, name) VALUES (@post_id, @type, @url, @name)'),
   deleteMediaByPostId: db.prepare('DELETE FROM media WHERE post_id = ?'),
 
-  // subscribers
-  getSubscribers: db.prepare('SELECT * FROM subscribers WHERE confirmed = 1'),
-  getAllSubscribers: db.prepare('SELECT * FROM subscribers'),
-  getSubscriberByEmail: db.prepare('SELECT * FROM subscribers WHERE email = ?'),
-  insertSubscriber: db.prepare(`
-    INSERT INTO subscribers (email, confirmed, subscribed_at, confirmed_at, unsubscribe_token)
-    VALUES (@email, @confirmed, @subscribed_at, @confirmed_at, @unsubscribe_token)
-  `),
-  deleteSubscriberByEmail: db.prepare('DELETE FROM subscribers WHERE email = ?'),
-
-  // pending_subscribers
-  getPendingByEmail: db.prepare('SELECT * FROM pending_subscribers WHERE email = ?'),
-  getAllPending: db.prepare('SELECT * FROM pending_subscribers'),
-  insertPending: db.prepare(`
-    INSERT INTO pending_subscribers (email, token, expires_at, requested_at)
-    VALUES (@email, @token, @expires_at, @requested_at)
-  `),
-  deletePendingByEmail: db.prepare('DELETE FROM pending_subscribers WHERE email = ?'),
-
-  // send_failures
-  insertFailure: db.prepare('INSERT INTO send_failures (email, error, created_at) VALUES (@email, @error, @created_at)'),
-  deleteFailureByEmail: db.prepare('DELETE FROM send_failures WHERE email = ?'),
-
   // tags
   getTags: db.prepare('SELECT tag, COUNT(*) as count FROM posts WHERE deleted_at IS NULL GROUP BY tag ORDER BY count DESC'),
 
@@ -220,40 +225,36 @@ const stmts = {
   getState: getState,
   setState: setState,
 
-  // email_jobs
-  insertEmailJob: db.prepare(`
-    INSERT INTO email_jobs (job_type, subject, recipient_email, html_body, status, max_attempts, batch_id, created_at)
-    VALUES (@job_type, @subject, @recipient_email, @html_body, 'pending', @max_attempts, @batch_id, @created_at)
+  // gallery
+  getGalleryPaged: db.prepare('SELECT * FROM gallery ORDER BY created_at DESC LIMIT ? OFFSET ?'),
+  countGallery: db.prepare('SELECT COUNT(*) as total FROM gallery'),
+  getGalleryById: db.prepare('SELECT * FROM gallery WHERE id = ?'),
+  insertGallery: db.prepare(`
+    INSERT INTO gallery (url, name, description, uploaded_by, created_at)
+    VALUES (@url, @name, @description, @uploaded_by, @created_at)
   `),
-  getPendingJobs: db.prepare(`
-    SELECT * FROM email_jobs WHERE status = 'pending' AND attempts < max_attempts
-    ORDER BY created_at ASC LIMIT ?
-  `),
-  updateJobStatus: db.prepare(`
-    UPDATE email_jobs SET status = @status, attempts = @attempts, last_error = @last_error, updated_at = @updated_at
-    WHERE id = @id
-  `),
-  getJobsByBatch: db.prepare('SELECT * FROM email_jobs WHERE batch_id = ?'),
-  getBatchStats: db.prepare(`
-    SELECT status, COUNT(*) as count FROM email_jobs WHERE batch_id = ? GROUP BY status
-  `),
+  deleteGallery: db.prepare('DELETE FROM gallery WHERE id = ?'),
 
-  // email_batches
-  insertBatch: db.prepare(`
-    INSERT INTO email_batches (id, job_type, total, status, created_at)
-    VALUES (@id, @job_type, @total, 'processing', @created_at)
+  // videos
+  getVideosPaged: db.prepare('SELECT * FROM videos ORDER BY created_at DESC LIMIT ? OFFSET ?'),
+  countVideos: db.prepare('SELECT COUNT(*) as total FROM videos'),
+  getVideoById: db.prepare('SELECT * FROM videos WHERE id = ?'),
+  insertVideo: db.prepare(`
+    INSERT INTO videos (url, name, description, cover, uploaded_by, created_at)
+    VALUES (@url, @name, @description, @cover, @uploaded_by, @created_at)
   `),
-  updateBatch: db.prepare(`
-    UPDATE email_batches SET sent = @sent, failed = @failed, status = @status, completed_at = @completed_at
-    WHERE id = @id
-  `),
-  getBatch: db.prepare('SELECT * FROM email_batches WHERE id = ?'),
-  getRecentBatches: db.prepare('SELECT * FROM email_batches ORDER BY created_at DESC LIMIT ?'),
-  getLastBatchByType: db.prepare('SELECT * FROM email_batches WHERE job_type = ? ORDER BY created_at DESC LIMIT 1'),
+  deleteVideo: db.prepare('DELETE FROM videos WHERE id = ?'),
 
-  // subscriber by token
-  getSubscriberByToken: db.prepare('SELECT * FROM subscribers WHERE unsubscribe_token = ?'),
-  deleteSubscriberByToken: db.prepare('DELETE FROM subscribers WHERE unsubscribe_token = ?'),
+  // music
+  getMusicPaged: db.prepare('SELECT * FROM music ORDER BY created_at DESC LIMIT ? OFFSET ?'),
+  countMusic: db.prepare('SELECT COUNT(*) as total FROM music'),
+  getMusicById: db.prepare('SELECT * FROM music WHERE id = ?'),
+  insertMusic: db.prepare(`
+    INSERT INTO music (url, name, artist, cover, uploaded_by, created_at)
+    VALUES (@url, @name, @artist, @cover, @uploaded_by, @created_at)
+  `),
+  deleteMusic: db.prepare('DELETE FROM music WHERE id = ?'),
+
 };
 
 // ── 写入示例数据（空表时）────────────────────────
@@ -277,5 +278,29 @@ const insertSeedData = db.transaction(() => {
   db.exec("INSERT INTO posts_fts(posts_fts) VALUES ('rebuild')");
 });
 
+// ── 管理员账号 seed（首次启动时写入 users 表）────────
+function seedAdminUser() {
+  const adminEmail = process.env.ADMIN_USER || 'admin';
+  const adminPassHash = process.env.ADMIN_PASS_HASH;
+  if (!adminPassHash) return;
+
+  const existing = stmts.getUserByEmail.get(adminEmail);
+  if (!existing) {
+    const now = new Date().toISOString();
+    stmts.insertUser.run({
+      email: adminEmail,
+      password_hash: adminPassHash,
+      nickname: '管理员',
+      role: 'admin',
+      created_at: now,
+      updated_at: now,
+    });
+  } else if (existing.role !== 'admin') {
+    // 确保角色正确
+    db.prepare('UPDATE users SET role = ?, password_hash = ?, updated_at = ? WHERE id = ?')
+      .run('admin', adminPassHash, new Date().toISOString(), existing.id);
+  }
+}
+
 // ── 导出 ────────────────────────────────────────
-module.exports = { db, stmts, insertSeedData, DB_PATH };
+module.exports = { db, stmts, insertSeedData, seedAdminUser, DB_PATH };

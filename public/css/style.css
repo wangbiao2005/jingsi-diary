@@ -36,7 +36,7 @@
 /* ── 重置 ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { scroll-behavior: smooth; }
-body { font-family: var(--sans); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+body { font-family: var(--sans); color: var(--text); min-height: 100vh; overflow-x: hidden; display: flex; flex-direction: column; }
 
 /* ── 跳过导航链接 ── */
 .skip-link {
@@ -234,7 +234,7 @@ select.form-input { cursor: pointer; }
   width: 100%; padding: 0.9rem 1rem;
   background: rgba(255,255,255,0.5); border: 1px solid var(--glass-border);
   border-radius: 10px; font-family: var(--serif); font-size: 0.9rem;
-  color: var(--text); resize: vertical; min-height: 120px;
+  color: var(--text); resize: vertical; min-height: 280px;
   outline: none; transition: border-color var(--duration-fast), box-shadow var(--duration-fast);
 }
 [data-theme="dark"] .form-textarea { background: rgba(40,40,46,0.5); }
@@ -243,11 +243,23 @@ select.form-input { cursor: pointer; }
 
 /* ── Markdown 编辑器 ── */
 .md-toolbar {
-  display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px;
+  display: flex; flex-direction: column; padding: 0;
   background: rgba(255,252,245,0.6); border: 1px solid var(--glass-border);
-  border-bottom: none; border-radius: 10px 10px 0 0;
+  border-bottom: none; border-radius: 10px 10px 0 0; overflow: hidden;
 }
 [data-theme="dark"] .md-toolbar { background: rgba(40,40,46,0.6); }
+.toolbar-row {
+  display: flex; flex-wrap: wrap; gap: 2px; padding: 4px 6px; align-items: center;
+}
+.toolbar-ai-row {
+  border-top: 1px solid var(--glass-border);
+  background: rgba(184,149,106,0.04);
+}
+[data-theme="dark"] .toolbar-ai-row { background: rgba(184,149,106,0.06); }
+.toolbar-ai-label {
+  font-size: 0.65rem; color: var(--gold); font-weight: 600;
+  letter-spacing: 0.08em; margin-right: 2px; opacity: 0.7;
+}
 .md-toolbar button {
   background: none; border: none; padding: 4px 8px; cursor: pointer;
   font-size: 0.82rem; color: var(--text-muted); border-radius: 4px;
@@ -255,10 +267,19 @@ select.form-input { cursor: pointer; }
 }
 .md-toolbar button:hover { background: rgba(184,149,106,0.15); color: var(--text); }
 .md-toolbar button.active { background: var(--gold); color: #fff; }
-.md-toolbar-sep { width: 1px; background: var(--glass-border); margin: 2px 4px; }
 .md-toolbar .ai-btn { color: var(--gold); font-size: 0.75rem; }
 .md-toolbar .ai-btn:hover { background: rgba(184,149,106,0.2); }
 .md-toolbar .ai-btn.loading { opacity: 0.5; pointer-events: none; }
+.md-toolbar #ai-undo-btn { color: var(--text-muted); }
+.md-toolbar #ai-undo-btn:hover { color: var(--gold); background: rgba(184,149,106,0.15); }
+
+/* ── 字数统计 ── */
+.editor-status {
+  display: flex; justify-content: flex-end; padding: 4px 8px;
+}
+.word-count {
+  font-size: 0.72rem; color: var(--text-muted); letter-spacing: 0.05em;
+}
 .md-editor-wrap { position: relative; }
 .md-editor-wrap .form-textarea { border-radius: 0 0 10px 10px; }
 .md-preview {
@@ -296,12 +317,26 @@ select.form-input { cursor: pointer; }
   color: white; padding: 2px 8px; border-radius: 10px;
   margin-left: 0.5rem; vertical-align: middle; letter-spacing: 0.05em;
 }
+.user-badge {
+  display: inline-block; font-size: 0.65rem;
+  background: linear-gradient(135deg, #8ca88e, #6b8f6e);
+  color: white; padding: 2px 8px; border-radius: 10px;
+  margin-left: 0.5rem; vertical-align: middle; letter-spacing: 0.05em;
+}
 .logout-btn {
   background: none; border: 1px solid var(--glass-border);
   border-radius: 8px; padding: 4px 12px; font-size: 0.75rem;
   color: var(--text-muted); cursor: pointer; margin-left: 0.5rem; transition: all var(--duration-fast);
 }
 .logout-btn:hover { border-color: var(--color-error); color: var(--color-error); }
+
+/* ── 导航栏头像 ── */
+.nav-avatar {
+  width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
+  border: 1.5px solid var(--gold); vertical-align: middle; cursor: pointer;
+  transition: opacity 0.2s;
+}
+.nav-avatar:hover { opacity: 0.85; }
 
 /* ── 动画 ── */
 @keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
@@ -323,8 +358,9 @@ select.form-input { cursor: pointer; }
 /* ── 内页容器 ── */
 .page-wrap {
   position: relative; z-index: 2;
-  max-width: 960px; margin: 0 auto;
-  padding: 7rem 2rem 4rem;
+  max-width: 1200px; margin: 0 auto;
+  padding: 7rem 2.5rem 4rem;
+  flex: 1;
 }
 .page-title {
   font-family: var(--serif); font-size: clamp(1.8rem, 4vw, 2.4rem);
@@ -345,6 +381,131 @@ select.form-input { cursor: pointer; }
 }
 .glass-card:hover { box-shadow: var(--shadow); }
 
+/* ── 公共分页 ── */
+.pagination {
+  display: flex; gap: 0.5rem; justify-content: center;
+  margin-top: 2.5rem; flex-wrap: wrap;
+}
+.page-btn {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--card-bg); backdrop-filter: blur(10px);
+  border: 1px solid var(--glass-border);
+  font-family: var(--sans); font-size: 0.82rem; color: var(--text-muted);
+  cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.page-btn:hover { border-color: var(--gold); color: var(--gold); }
+.page-btn.active {
+  background: linear-gradient(135deg, var(--gold), #a07838);
+  color: #fff; border-color: var(--gold);
+}
+
+/* ── 公共 FAB + 上传弹窗 ── */
+.fab {
+  position: fixed; bottom: 2rem; right: 2rem; z-index: 200;
+  width: 52px; height: 52px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold), #a07838);
+  border: none; cursor: pointer;
+  display: none; align-items: center; justify-content: center;
+  color: white; box-shadow: 0 4px 24px rgba(184,149,106,0.5);
+  transition: all 0.3s var(--ease-out-expo);
+}
+.fab svg { width: 22px; height: 22px; stroke: currentColor; fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.fab:hover { transform: scale(1.1); box-shadow: 0 6px 32px rgba(184,149,106,0.6); }
+
+.upload-modal-overlay {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(0,0,0,0.45); backdrop-filter: blur(4px);
+  display: none; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.25s;
+}
+.upload-modal-overlay.active { display: flex; opacity: 1; }
+.upload-modal {
+  background: var(--card-bg); backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--glass-border); border-radius: 16px;
+  padding: 2rem; width: 90%; max-width: 480px;
+  box-shadow: var(--shadow); position: relative;
+}
+.upload-modal h3 {
+  font-family: var(--serif); font-size: 1.05rem; margin-bottom: 1.2rem;
+  font-weight: 600; letter-spacing: 0.04em;
+}
+.upload-modal-close {
+  position: absolute; top: 0.8rem; right: 0.8rem;
+  background: none; border: none; font-size: 1.4rem; cursor: pointer;
+  color: var(--text-muted); width: 32px; height: 32px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  transition: background 0.2s;
+}
+.upload-modal-close:hover { background: rgba(0,0,0,0.06); }
+.upload-modal .form-row {
+  margin-bottom: 0.8rem;
+}
+.upload-modal .form-row input[type="text"],
+.upload-modal .form-row textarea {
+  width: 100%; padding: 0.6rem 0.8rem;
+  background: rgba(255,255,255,0.5); border: 1px solid var(--glass-border);
+  border-radius: 8px; font-family: var(--sans); font-size: 0.85rem;
+  color: var(--text); outline: none; transition: border-color 0.2s;
+  box-sizing: border-box;
+}
+.upload-modal .form-row input[type="text"]:focus,
+.upload-modal .form-row textarea:focus {
+  border-color: var(--gold);
+}
+.upload-modal .form-row textarea { resize: vertical; min-height: 56px; }
+.upload-modal .form-row-inline {
+  display: flex; gap: 0.6rem;
+}
+.upload-modal .form-row-inline input { flex: 1; }
+.upload-modal .file-row {
+  margin-bottom: 0.8rem; display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center;
+}
+.upload-modal .file-row label.file-label {
+  display: inline-flex; align-items: center; gap: 0.3rem;
+  padding: 0.45rem 0.9rem; background: rgba(184,149,106,0.12);
+  border: 1px solid rgba(184,149,106,0.3); border-radius: 8px;
+  font-size: 0.8rem; color: var(--gold); cursor: pointer;
+  transition: all 0.2s; font-family: var(--sans);
+}
+.upload-modal .file-row label.file-label:hover {
+  background: rgba(184,149,106,0.2); border-color: var(--gold);
+}
+.upload-modal .file-row .file-name {
+  font-size: 0.78rem; color: var(--text-muted); max-width: 180px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.upload-modal .file-row input[type="file"] { display: none; }
+.upload-modal .form-actions {
+  display: flex; align-items: center; gap: 0.8rem; margin-top: 1rem;
+}
+.upload-modal .submit-btn {
+  padding: 0.55rem 1.6rem; border: none; border-radius: 8px;
+  background: linear-gradient(135deg, var(--gold), #a07838);
+  color: white; font-family: var(--sans); font-size: 0.85rem;
+  cursor: pointer; transition: all 0.2s; letter-spacing: 0.06em;
+}
+.upload-modal .submit-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+.upload-modal .submit-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+.upload-modal .upload-status {
+  font-size: 0.78rem; color: var(--text-muted);
+}
+
+/* ── 上传进度条 ── */
+.upload-progress-wrap {
+  display: flex; align-items: center; gap: 0.6rem; margin-top: 0.6rem;
+}
+.upload-progress-bar {
+  flex: 1; height: 6px; background: var(--glass-border); border-radius: 3px; overflow: hidden;
+}
+.upload-progress-fill {
+  height: 100%; width: 0; background: linear-gradient(90deg, var(--gold), #d4b07a);
+  border-radius: 3px; transition: width 0.2s ease;
+}
+.upload-progress-text {
+  font-size: 0.72rem; color: var(--text-muted); min-width: 2.5em; text-align: right;
+}
+
 /* ── 响应式 ── */
 @media (max-width: 768px) {
   nav { padding: 0 1.2rem; }
@@ -352,8 +513,11 @@ select.form-input { cursor: pointer; }
   .hamburger { display: flex; }
   .page-wrap { padding: 5.5rem 1.2rem 3rem; }
   footer { padding: 2rem 1.5rem; flex-direction: column; text-align: center; }
+  .fab { bottom: 1.5rem; right: 1.5rem; width: 48px; height: 48px; }
+  .upload-modal { padding: 1.5rem; }
 }
 @media (max-width: 480px) {
   .page-wrap { padding: 5rem 1rem 2rem; }
   .modal { padding: 1.8rem; border-radius: 16px; }
+  .upload-modal .form-row-inline { flex-direction: column; }
 }

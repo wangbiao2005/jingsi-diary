@@ -140,7 +140,13 @@
   font-size: 1rem; color: var(--text-muted); position: relative; z-index: 2;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 768px) {
+  .post-wrap { padding: 5.5rem 1.2rem 3rem; }
+  .post-body { padding: 2rem 1.8rem; }
+  .post-footer { padding: 1.5rem 1.8rem; }
+  .related-wrap { padding: 0 1.2rem 3rem; }
+}
+@media (max-width: 480px) {
   .post-body { padding: 1.8rem 1.3rem; }
   .post-footer { padding: 1.3rem; }
   .related-grid { grid-template-columns: 1fr; }

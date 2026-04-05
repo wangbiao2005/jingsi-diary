@@ -4,22 +4,77 @@
 (function () {
   var page = 1, currentTag = '', hasMore = true, selectedFiles = [];
 
-  // ── 管理员 UI 更新 ──
+  // ── 用户 UI 更新（按角色分层） ──
   function updateAdminUI() {
     var fab = document.getElementById('fab-btn');
     var navRight = document.querySelector('.nav-right');
-    document.querySelectorAll('.admin-badge, .logout-btn').forEach(function (el) { el.remove(); });
-    // FAB 始终可见：未登录点击会弹出登录框
-    fab.style.display = 'flex';
+    var bgMenu = document.getElementById('bg-menu');
+    document.querySelectorAll('.admin-badge, .user-badge, .logout-btn').forEach(function (el) { el.remove(); });
+
     if (isLoggedIn()) {
+      var info = getUserInfo();
+      var admin = isAdmin();
+
+      // FAB（发布文章）仅管理员可见
+      fab.style.display = admin ? 'flex' : 'none';
+
+      // 背景管理：所有登录用户可见
+      if (bgMenu) bgMenu.style.display = '';
+
+      // 角色标识
       var badge = document.createElement('span');
-      badge.className = 'admin-badge'; badge.textContent = '管理员';
+      badge.className = admin ? 'admin-badge' : 'user-badge';
+      badge.textContent = admin ? '管理员' : (info && info.nickname ? info.nickname : '已登录');
+
       var logoutBtn = document.createElement('button');
       logoutBtn.className = 'logout-btn'; logoutBtn.textContent = '退出';
       logoutBtn.onclick = function () { clearToken(); updateAdminUI(); showToast('已退出登录'); };
       navRight.appendChild(badge);
       navRight.appendChild(logoutBtn);
+
+      // 导航栏头像
+      if (info && info.avatar) {
+        var avatarImg = document.createElement('img');
+        avatarImg.className = 'nav-avatar';
+        avatarImg.src = info.avatar;
+        avatarImg.alt = '头像';
+        avatarImg.onclick = function () { location.href = '/profile'; };
+        navRight.appendChild(avatarImg);
+      }
+    } else {
+      // 游客：隐藏 FAB 和背景管理
+      fab.style.display = 'none';
+      if (bgMenu) bgMenu.style.display = 'none';
     }
+  }
+
+  // ── 侧栏头像/昵称绑定（登录时同步当前用户，否则显示博主） ──
+  function loadAdminProfile() {
+    var nameEl = document.getElementById('author-name');
+    var avatarEl = document.getElementById('author-avatar');
+
+    function applyProfile(nickname, avatar) {
+      if (nameEl && nickname) nameEl.textContent = nickname;
+      if (avatarEl && avatar) {
+        var img = document.createElement('img');
+        img.src = avatar;
+        img.alt = nickname || '作者';
+        img.style.cssText = 'width:100%;height:100%;object-fit:cover;border-radius:50%';
+        avatarEl.innerHTML = '';
+        avatarEl.appendChild(img);
+      }
+    }
+
+    if (isLoggedIn()) {
+      var info = getUserInfo();
+      if (info) applyProfile(info.nickname, info.avatar);
+      return;
+    }
+
+    fetch('/api/admin-profile')
+      .then(function (res) { return res.json(); })
+      .then(function (data) { applyProfile(data.nickname, data.avatar); })
+      .catch(function () { /* 静默 */ });
   }
 
   // ── 渲染卡片 ──
@@ -36,7 +91,7 @@
       var bg = tagBg[post.tag] || 'linear-gradient(135deg,#f0e8d0,#d4e8c8)';
       mediaHTML = '<div class="card-cover-placeholder" style="background:' + bg + '">' + emoji + '</div>';
     }
-    var adminBtn = isLoggedIn()
+    var adminBtn = isAdmin()
       ? '<button class="card-delete-btn" data-id="' + post.id + '" title="删除这篇文章" aria-label="删除文章：' + post.title + '">✕</button>'
       : '';
     var el = document.createElement('a');
@@ -66,6 +121,15 @@
         container.appendChild(card);
         setTimeout(function () { card.classList.add('visible'); }, 80);
       });
+      // 少量卡片时居中展示，避免单卡片挤在左侧
+      var total = container.children.length;
+      if (total <= 2 && currentTag) {
+        container.style.gridTemplateColumns = total === 1 ? 'minmax(0, 480px)' : '';
+        container.style.justifyContent = total === 1 ? 'center' : '';
+      } else {
+        container.style.gridTemplateColumns = '';
+        container.style.justifyContent = '';
+      }
       page++;
       hasMore = page <= data.pages;
       btn.style.display = hasMore ? 'block' : 'none';
@@ -194,7 +258,8 @@
           case 'ul': insertLine('- '); break;
           case 'ol': insertLine('1. '); break;
           case 'code': insertMd('```\n', '\n```', '代码'); break;
-          case 'link': insertMd('[', '](url)', '链接文字'); break;
+          case 'link': openMdInputDialog('link'); break;
+          case 'image': openMdInputDialog('image'); break;
           case 'preview':
             var showing = preview.style.display !== 'none';
             if (showing) {
@@ -215,21 +280,135 @@
         }
       });
 
-      // Ctrl+B / Ctrl+I 快捷键
+      // 快捷键：Ctrl+B 加粗, Ctrl+I 斜体, Ctrl+K 链接, Ctrl+Shift+K 图片, Ctrl+Shift+V 预览
       textarea.addEventListener('keydown', function (e) {
-        if (e.ctrlKey && e.key === 'b') { e.preventDefault(); insertMd('**', '**', '加粗文字'); }
-        if (e.ctrlKey && e.key === 'i') { e.preventDefault(); insertMd('*', '*', '斜体文字'); }
+        if (e.ctrlKey && !e.shiftKey && e.key === 'b') { e.preventDefault(); insertMd('**', '**', '加粗文字'); }
+        if (e.ctrlKey && !e.shiftKey && e.key === 'i') { e.preventDefault(); insertMd('*', '*', '斜体文字'); }
+        if (e.ctrlKey && !e.shiftKey && e.key === 'k') { e.preventDefault(); openMdInputDialog('link'); }
+        if (e.ctrlKey && e.shiftKey && e.key === 'K') { e.preventDefault(); openMdInputDialog('image'); }
+        if (e.ctrlKey && e.shiftKey && e.key === 'V') {
+          e.preventDefault();
+          var previewBtn = document.getElementById('md-preview-toggle');
+          if (previewBtn) previewBtn.click();
+        }
+        // Tab 缩进：插入两个空格，Shift+Tab 反向缩进
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          var start = textarea.selectionStart, end = textarea.selectionEnd;
+          if (e.shiftKey) {
+            // 反向缩进：删除行首两个空格
+            var lineStart = textarea.value.lastIndexOf('\n', start - 1) + 1;
+            var lineText = textarea.value.substring(lineStart, end);
+            if (lineText.startsWith('  ')) {
+              textarea.value = textarea.value.substring(0, lineStart) + lineText.substring(2) + textarea.value.substring(end);
+              textarea.selectionStart = Math.max(start - 2, lineStart);
+              textarea.selectionEnd = Math.max(end - 2, lineStart);
+            }
+          } else {
+            textarea.value = textarea.value.substring(0, start) + '  ' + textarea.value.substring(end);
+            textarea.selectionStart = textarea.selectionEnd = start + 2;
+          }
+        }
       });
 
-      // ── AI 写作辅助 ──
+      // ── 链接/图片 输入对话框 ──
+      function openMdInputDialog(type) {
+        var modal = document.getElementById('md-input-modal');
+        var titleEl = document.getElementById('md-input-title');
+        var textInput = document.getElementById('md-input-text');
+        var urlInput = document.getElementById('md-input-url');
+        var labelText = document.getElementById('md-input-label-text');
+        var labelUrl = document.getElementById('md-input-label-url');
+        var confirmBtn = document.getElementById('md-input-confirm');
+
+        if (type === 'image') {
+          titleEl.textContent = '插入图片';
+          labelText.textContent = '图片描述';
+          labelUrl.textContent = '图片地址';
+          textInput.placeholder = '图片描述文字';
+          urlInput.placeholder = 'https://example.com/image.jpg';
+        } else {
+          titleEl.textContent = '插入链接';
+          labelText.textContent = '链接文字';
+          labelUrl.textContent = '网址';
+          textInput.placeholder = '显示的文字';
+          urlInput.placeholder = 'https://';
+        }
+
+        // 如果有选中文字，自动填入
+        var selected = textarea.value.substring(textarea.selectionStart, textarea.selectionEnd);
+        textInput.value = selected || '';
+        urlInput.value = '';
+        modal.classList.add('open');
+        urlInput.focus();
+
+        function handleConfirm() {
+          var text = textInput.value.trim();
+          var url = urlInput.value.trim();
+          if (!url) { urlInput.classList.add('error'); setTimeout(function(){ urlInput.classList.remove('error'); }, 600); return; }
+          if (!text) text = url;
+          modal.classList.remove('open');
+          var prefix = type === 'image' ? '!' : '';
+          var start = textarea.selectionStart, end = textarea.selectionEnd;
+          var insert = prefix + '[' + text + '](' + url + ')';
+          textarea.value = textarea.value.substring(0, start) + insert + textarea.value.substring(end);
+          textarea.selectionStart = textarea.selectionEnd = start + insert.length;
+          textarea.focus();
+          cleanup();
+        }
+        function handleKeydown(e) {
+          if (e.key === 'Enter') { e.preventDefault(); handleConfirm(); }
+          if (e.key === 'Escape') { modal.classList.remove('open'); cleanup(); }
+        }
+        function cleanup() {
+          confirmBtn.removeEventListener('click', handleConfirm);
+          textInput.removeEventListener('keydown', handleKeydown);
+          urlInput.removeEventListener('keydown', handleKeydown);
+          document.getElementById('md-input-close').removeEventListener('click', handleClose);
+        }
+        function handleClose() { modal.classList.remove('open'); cleanup(); }
+
+        confirmBtn.addEventListener('click', handleConfirm);
+        textInput.addEventListener('keydown', handleKeydown);
+        urlInput.addEventListener('keydown', handleKeydown);
+        document.getElementById('md-input-close').addEventListener('click', handleClose);
+      }
+
+      // ── 字数统计 ──
+      var wordCountEl = document.getElementById('word-count');
+      function updateWordCount() {
+        var text = textarea.value;
+        var count = text.replace(/\s/g, '').length;
+        wordCountEl.textContent = count + ' 字';
+      }
+      textarea.addEventListener('input', updateWordCount);
+      updateWordCount();
+
+      // ── AI 写作辅助（含撤销） ──
+      var aiPreviousContent = null;
+      var aiUndoBtn = document.getElementById('ai-undo-btn');
+
       toolbar.addEventListener('click', function (e) {
         var aiBtn = e.target.closest('[data-ai]');
         if (!aiBtn) return;
         var action = aiBtn.getAttribute('data-ai');
+
+        // 撤销 AI 修改
+        if (action === 'undo') {
+          if (aiPreviousContent !== null) {
+            textarea.value = aiPreviousContent;
+            aiPreviousContent = null;
+            aiUndoBtn.style.display = 'none';
+            updateWordCount();
+            showToast('已撤销 AI 修改');
+          }
+          return;
+        }
+
         var text = textarea.value.trim();
         if (!text) { showToast('请先写一些内容', 'error'); return; }
 
-        var allAiBtns = toolbar.querySelectorAll('.ai-btn');
+        var allAiBtns = toolbar.querySelectorAll('.ai-btn:not(#ai-undo-btn)');
         allAiBtns.forEach(function (b) { b.classList.add('loading'); });
         var origText = aiBtn.textContent;
         aiBtn.textContent = '处理中…';
@@ -246,11 +425,15 @@
               navigator.clipboard.writeText(data.result).catch(function () {});
               return;
             }
+            // 保存当前内容用于撤销
+            aiPreviousContent = textarea.value;
             if (action === 'continue') {
               textarea.value = text + '\n\n' + data.result;
             } else {
               textarea.value = data.result;
             }
+            aiUndoBtn.style.display = '';
+            updateWordCount();
             showToast('AI ' + (action === 'polish' ? '润色' : action === 'expand' ? '扩写' : '续写') + '完成');
           }).catch(function () { showToast('AI 请求失败', 'error'); })
           .finally(function () {
@@ -305,10 +488,7 @@
     }
 
     document.getElementById('fab-btn').addEventListener('click', function () {
-      if (!isLoggedIn()) {
-        openModal(document.getElementById('login-modal'));
-        return;
-      }
+      if (!isAdmin()) return;
       openModal(document.getElementById('modal'));
     });
 
@@ -319,31 +499,32 @@
     document.getElementById('login-modal').addEventListener('click', function (e) {
       if (e.target.id === 'login-modal') closeModal(document.getElementById('login-modal'));
     });
-    document.getElementById('login-password').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') document.getElementById('login-btn').click();
+    document.getElementById('login-modal-password').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') document.getElementById('login-modal-btn').click();
     });
-    document.getElementById('login-btn').addEventListener('click', function () {
-      var username = document.getElementById('login-username').value.trim();
-      var password = document.getElementById('login-password').value.trim();
-      var errEl = document.getElementById('login-error');
+    document.getElementById('login-modal-btn').addEventListener('click', function () {
+      var email = document.getElementById('login-modal-email').value.trim();
+      var password = document.getElementById('login-modal-password').value.trim();
+      var errEl = document.getElementById('login-modal-error');
       errEl.classList.remove('show');
-      if (!username || !password) { errEl.textContent = '请填写用户名和密码'; errEl.classList.add('show'); return; }
-      var btn = document.getElementById('login-btn');
+      if (!email || !password) { errEl.textContent = '请填写邮箱和密码'; errEl.classList.add('show'); return; }
+      var btn = document.getElementById('login-modal-btn');
       btn.disabled = true; btn.textContent = '登录中……';
       fetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: username, password: password })
+        body: JSON.stringify({ email: email, password: password })
       }).then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
         .then(function (result) {
           if (!result.ok) { errEl.textContent = result.data.error || '登录失败'; errEl.classList.add('show'); return; }
           setToken(result.data.token);
+          if (result.data.user) localStorage.setItem('user_info', JSON.stringify(result.data.user));
           closeModal(document.getElementById('login-modal'));
-          document.getElementById('login-username').value = '';
-          document.getElementById('login-password').value = '';
+          document.getElementById('login-modal-email').value = '';
+          document.getElementById('login-modal-password').value = '';
           updateAdminUI();
-          showToast('登录成功，可以发布文章了');
-          openModal(document.getElementById('modal'));
+          showToast('登录成功');
+          if (isAdmin()) openModal(document.getElementById('modal'));
         }).catch(function () {
           errEl.textContent = '网络错误，请稍后重试'; errEl.classList.add('show');
         }).finally(function () {
@@ -445,60 +626,6 @@
       document.getElementById('bg-layer').style.opacity = '0.2';
     }
 
-    // ── 侧栏订阅 ──
-    var subBtn = document.getElementById('sub-btn');
-    if (subBtn) {
-      subBtn.addEventListener('click', function () {
-        var email = document.getElementById('sub-email').value.trim();
-        var messageEl = document.getElementById('sub-message');
-        var inputEl = document.getElementById('sub-email');
-        var btnEl = subBtn;
-        messageEl.className = 'subscribe-message';
-        inputEl.classList.remove('error');
-        var emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!email) { messageEl.textContent = '请输入邮箱地址'; messageEl.classList.add('error'); inputEl.classList.add('error'); return; }
-        if (!emailRegex.test(email)) { messageEl.textContent = '请输入有效的邮箱地址'; messageEl.classList.add('error'); inputEl.classList.add('error'); return; }
-        btnEl.disabled = true; btnEl.textContent = '订阅中...';
-        fetch('/api/subscribe', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email })
-        }).then(function (res) { return res.text().then(function (text) { var data; try { data = text ? JSON.parse(text) : {}; } catch (e) { data = { error: text }; } return { ok: res.ok, data: data }; }); })
-          .then(function (result) {
-            if (result.ok) {
-              messageEl.textContent = result.data.message || '订阅成功，请查收确认邮件';
-              messageEl.classList.add('success');
-              btnEl.textContent = '✓ 已订阅';
-              inputEl.value = '';
-              localStorage.setItem('subscribed', 'true');
-              localStorage.setItem('subscribedEmail', email);
-            } else {
-              messageEl.textContent = result.data.error || '请求失败，请稍后再试';
-              messageEl.classList.add('error');
-              btnEl.disabled = false; btnEl.textContent = '订阅日记';
-            }
-          }).catch(function () {
-            messageEl.textContent = '网络错误，请稍后再试';
-            messageEl.classList.add('error');
-            btnEl.disabled = false; btnEl.textContent = '订阅日记';
-          });
-      });
-    }
-
-    // 退订链接
-    document.getElementById('unsub-link').addEventListener('click', function (e) {
-      e.preventDefault();
-      var email = prompt('请输入要退订的邮箱地址：');
-      if (!email) return;
-      fetch('/api/unsubscribe', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: email })
-      }).then(function (res) { return res.json(); }).then(function (data) {
-        alert(data.message || data.error);
-        localStorage.removeItem('subscribed');
-        localStorage.removeItem('subscribedEmail');
-      }).catch(function () { alert('网络错误，请稍后再试'); });
-    });
-
     // ── 全部标签按钮 ──
     var allTag = document.getElementById('tag-filter').querySelector('[data-tag=""]');
     if (allTag) {
@@ -508,16 +635,8 @@
       };
     }
 
-    // 检查订阅状态
-    if (localStorage.getItem('subscribed') === 'true') {
-      var btn2 = document.getElementById('sub-btn');
-      if (btn2) { btn2.textContent = '✓ 已订阅'; btn2.disabled = true; }
-      var emailInput = document.getElementById('sub-email');
-      if (emailInput) emailInput.value = localStorage.getItem('subscribedEmail') || '';
-    }
-
     // ── 初始化 ──
-    loadPosts(); loadTags(); loadRecent(); updateAdminUI();
+    loadPosts(); loadTags(); loadRecent(); updateAdminUI(); loadAdminProfile();
   });
 
 })();

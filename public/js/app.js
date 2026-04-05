@@ -24,7 +24,7 @@ const tagBg = {
 // ── 认证管理 ──
 function getToken() { return localStorage.getItem('admin_token'); }
 function setToken(token) { localStorage.setItem('admin_token', token); }
-function clearToken() { localStorage.removeItem('admin_token'); }
+function clearToken() { localStorage.removeItem('admin_token'); localStorage.removeItem('user_info'); }
 function isLoggedIn() {
   const token = getToken();
   if (!token) return false;
@@ -32,6 +32,16 @@ function isLoggedIn() {
     const payload = JSON.parse(atob(token.split('.')[1]));
     return payload.exp * 1000 > Date.now();
   } catch { clearToken(); return false; }
+}
+function isAdmin() {
+  if (!isLoggedIn()) return false;
+  try {
+    const payload = JSON.parse(atob(getToken().split('.')[1]));
+    return payload.role === 'admin';
+  } catch { return false; }
+}
+function getUserInfo() {
+  try { return JSON.parse(localStorage.getItem('user_info') || 'null'); } catch { return null; }
 }
 function authHeaders() {
   const token = getToken();
@@ -159,15 +169,27 @@ function initNavAuth() {
   var navRight = document.querySelector('.nav-right');
   if (!navRight) return;
   // 首页有自己的 updateAdminUI，跳过
-  if (document.getElementById('fab-btn')) return;
+  if (document.getElementById('bg-menu')) return;
   if (isLoggedIn()) {
-    var badge = document.createElement('span');
-    badge.className = 'admin-badge'; badge.textContent = '管理员';
+    var info = getUserInfo();
+    // 头像
+    if (info && info.avatar) {
+      var avatarImg = document.createElement('img');
+      avatarImg.className = 'nav-avatar';
+      avatarImg.src = info.avatar;
+      avatarImg.alt = '头像';
+      avatarImg.onclick = function () { location.href = '/profile'; };
+      navRight.insertBefore(avatarImg, navRight.firstChild);
+    }
     var logoutBtn = document.createElement('button');
     logoutBtn.className = 'logout-btn'; logoutBtn.textContent = '退出';
     logoutBtn.onclick = function () { clearToken(); location.reload(); };
     navRight.insertBefore(logoutBtn, navRight.firstChild);
-    navRight.insertBefore(badge, navRight.firstChild);
+    if (isAdmin()) {
+      var badge = document.createElement('span');
+      badge.className = 'admin-badge'; badge.textContent = '管理员';
+      navRight.insertBefore(badge, navRight.firstChild);
+    }
   } else {
     var loginLink = document.createElement('a');
     loginLink.href = '/login';

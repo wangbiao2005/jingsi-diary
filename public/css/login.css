@@ -1,59 +1,469 @@
 /* ═══════════════════════════════════════
-   登录页样式
+   登录 / 注册页 — 共享样式
    ═══════════════════════════════════════ */
+
+/* ── 页面容器 ── */
 .login-page {
   position: relative; z-index: 2;
   display: flex; align-items: center; justify-content: center;
-  min-height: 100vh; padding: 68px 2rem 2rem;
+  min-height: 100vh; padding: 80px 24px 24px;
 }
+
+/* ── 卡片（左右分栏） ── */
 .login-card {
-  width: min(400px, 92vw);
-  background: var(--card-bg); backdrop-filter: blur(24px) saturate(160%);
-  border: 1px solid var(--glass-border); border-radius: 20px;
-  padding: 2.5rem; box-shadow: var(--shadow);
-  text-align: center;
+  display: flex;
+  width: 100%; max-width: 960px;
+  border-radius: 24px; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(80,60,20,0.18), 0 4px 16px rgba(80,60,20,0.08);
   animation: fadeUp 0.8s 0.2s both;
 }
-.login-icon { font-size: 2.5rem; margin-bottom: 0.8rem; }
-.login-card h1 {
-  font-family: var(--serif); font-size: 1.4rem; font-weight: 600;
-  margin-bottom: 0.4rem;
+
+/* ── 左面板：角色舞台 ── */
+.split-left {
+  flex: 1; display: flex; align-items: flex-end; justify-content: center;
+  background: linear-gradient(180deg, #5a5248 0%, #4a4238 60%, #3e362e 100%);
+  position: relative; overflow: hidden;
+  padding: 30px 30px 0;
+  min-height: 560px;
 }
-.login-card .lead {
-  font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem;
+
+/* ── 右面板：表单 ── */
+.split-right {
+  flex: 1; display: flex; align-items: center; justify-content: center;
+  background: var(--white, #fdfaf4);
+  padding: 40px 36px;
 }
-.login-form { text-align: left; }
-.login-form .form-row { margin-bottom: 1rem; }
-.login-form .form-label {
-  font-size: 0.78rem; color: var(--text-muted); letter-spacing: 0.08em;
-  margin-bottom: 0.4rem; display: block;
+[data-theme="dark"] .split-right { background: var(--white, #151518); }
+
+/* ── 表单区域 ── */
+.login-form-wrap,
+.register-form-wrap {
+  width: 100%; max-width: 380px;
 }
-.login-form .form-input {
-  width: 100%; padding: 0.78rem 1rem;
-  background: rgba(255,255,255,0.5); border: 1px solid var(--glass-border);
-  border-radius: 10px; font-family: var(--sans); font-size: 0.9rem;
-  color: var(--text); outline: none; transition: border-color 0.2s;
+.login-form-wrap h1,
+.register-form-wrap h1 {
+  font-family: var(--serif); font-size: 2rem; font-weight: 600;
+  color: var(--text); margin-bottom: 6px;
 }
-.login-form .form-input:focus { border-color: var(--gold); }
-.login-error {
-  color: var(--color-error); font-size: 0.8rem;
-  margin-bottom: 0.8rem; display: none; text-align: center;
+.login-form-wrap .subtitle,
+.register-form-wrap .subtitle {
+  font-size: 0.9rem; color: var(--text-muted); margin-bottom: 32px;
 }
-.login-error.show { display: block; }
-.login-submit {
-  width: 100%; padding: 0.9rem;
-  background: linear-gradient(135deg, var(--gold), #a07838);
-  color: #fff; border: none; border-radius: 12px;
-  font-family: var(--sans); font-size: 0.9rem; font-weight: 500;
-  letter-spacing: 0.08em; cursor: pointer;
-  box-shadow: 0 4px 20px rgba(184,149,106,0.4); transition: all 0.3s var(--ease-out-expo);
+.form-group { margin-bottom: 20px; }
+.form-group label {
+  display: block; font-size: 0.85rem; font-weight: 600;
+  color: var(--text); margin-bottom: 8px; letter-spacing: 0.04em;
 }
-.login-submit:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 6px 28px rgba(184,149,106,0.55); }
-.login-submit:disabled { opacity: 0.6; cursor: default; }
-.login-footer {
-  margin-top: 1.2rem; font-size: 0.78rem; color: var(--text-muted);
+.input-wrap { position: relative; }
+.form-input {
+  width: 100%; padding: 14px 16px; font-size: 0.95rem;
+  border: 1.5px solid rgba(184,149,106,0.25); border-radius: 10px;
+  background: rgba(255,252,245,0.6); color: var(--text); outline: none;
+  font-family: inherit;
+  transition: border-color 0.25s, box-shadow 0.25s;
 }
-.login-footer a {
-  color: var(--gold); text-decoration: none; transition: opacity 0.2s;
+[data-theme="dark"] .form-input { background: rgba(30,30,34,0.6); }
+.form-input:focus {
+  border-color: var(--gold); box-shadow: 0 0 0 3px rgba(184,149,106,0.15);
 }
-.login-footer a:hover { opacity: 0.8; }
+.form-input::placeholder { color: #b0a898; }
+
+/* 密码显隐按钮 */
+.password-toggle {
+  position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+  background: none; border: none; cursor: pointer; color: #b0a898; font-size: 1.1rem;
+  transition: color 0.2s;
+}
+.password-toggle:hover { color: var(--gold); }
+
+/* 验证码输入行 */
+.code-row { display: flex; gap: 12px; }
+.code-row .form-input { flex: 1; }
+.btn-send-code {
+  flex-shrink: 0; padding: 0 20px;
+  background: transparent; border: 1.5px solid var(--gold);
+  color: var(--gold); border-radius: 10px;
+  font-size: 0.85rem; font-family: inherit; cursor: pointer;
+  white-space: nowrap; transition: all 0.25s;
+}
+.btn-send-code:hover:not(:disabled) { background: var(--gold); color: #fff; }
+.btn-send-code:disabled { opacity: 0.5; cursor: default; }
+
+/* 错误提示 */
+.login-error,
+.register-error {
+  color: var(--color-error); font-size: 0.82rem;
+  margin-bottom: 12px; min-height: 1.2em; text-align: center;
+  display: none;
+}
+.login-error.show,
+.register-error.show { display: block; }
+
+/* 登录/注册按钮 */
+.btn-login,
+.btn-register {
+  width: 100%; padding: 15px; font-size: 1rem; font-weight: 600;
+  background: linear-gradient(135deg, var(--gold), #a07838); color: #fff;
+  border: none; border-radius: 12px;
+  cursor: pointer; letter-spacing: 0.08em;
+  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 4px 20px rgba(184,149,106,0.4);
+  font-family: inherit;
+}
+.btn-login:hover:not(:disabled),
+.btn-register:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 30px rgba(184,149,106,0.55);
+}
+.btn-login:active,
+.btn-register:active { transform: translateY(0) scale(0.98); }
+.btn-login:disabled,
+.btn-register:disabled { opacity: 0.6; cursor: default; }
+
+/* 底部链接 */
+.signup-link,
+.signin-link {
+  text-align: center; margin-top: 28px; font-size: 0.85rem; color: var(--text-muted);
+}
+.signup-link a,
+.signin-link a { color: var(--gold); font-weight: 700; text-decoration: none; }
+.signup-link a:hover,
+.signin-link a:hover { text-decoration: underline; }
+.back-link {
+  text-align: center; margin-top: 12px; font-size: 0.78rem;
+}
+.back-link a { color: var(--text-muted); text-decoration: none; transition: color 0.2s; }
+.back-link a:hover { color: var(--gold); }
+
+.forgot-link {
+  text-align: center; margin-top: 8px; font-size: 0.82rem;
+}
+.forgot-link a { color: var(--text-muted); text-decoration: none; transition: color 0.2s; }
+.forgot-link a:hover { color: var(--gold); }
+
+.reset-form-wrap { width: 100%; max-width: 380px; }
+.reset-form-wrap h1 {
+  font-family: var(--serif); font-size: 2rem; font-weight: 600;
+  color: var(--text); margin-bottom: 6px;
+}
+.reset-form-wrap .subtitle {
+  font-size: 0.9rem; color: var(--text-muted); margin-bottom: 32px;
+}
+
+/* ═══════════════════════════════════════
+   角色舞台
+   ═══════════════════════════════════════ */
+.stage {
+  position: relative;
+  width: 100%; max-width: 480px;
+  height: 420px;
+}
+
+/* ── 角色通用 ── */
+.character {
+  position: absolute; bottom: 0;
+  cursor: pointer;
+  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.character .body {
+  position: relative;
+  border-radius: 50%;
+  transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1),
+              border-radius 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.eye {
+  position: absolute; background: #fff; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden; transition: transform 0.3s;
+}
+.pupil {
+  width: 45%; height: 45%;
+  background: #1a1a1a; border-radius: 50%;
+  position: relative; transition: transform 0.1s ease-out;
+}
+.pupil::after {
+  content: ''; position: absolute;
+  width: 35%; height: 35%; background: #fff; border-radius: 50%;
+  top: 15%; right: 15%;
+}
+
+/* ── Orange Blob ── */
+.char-orange { left: 0; z-index: 3; }
+.char-orange .body {
+  width: 130px; height: 110px;
+  background: radial-gradient(ellipse at 35% 30%, #ffb896, #f28b5e 50%, #e0734a 100%);
+  border-radius: 60% 60% 55% 55% / 65% 65% 45% 45%;
+  box-shadow: 0 8px 30px rgba(226,120,70,0.5), inset 0 -15px 30px rgba(180,80,40,0.2);
+}
+.char-orange .eye { width: 32px; height: 34px; top: 26px; }
+.char-orange .eye.left { left: 28px; }
+.char-orange .eye.right { left: 68px; }
+.char-orange .hand {
+  position: absolute; width: 28px; height: 22px;
+  background: radial-gradient(ellipse at center, #ffb896, #e8845a);
+  border-radius: 50%;
+  transition: all 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  z-index: 5;
+}
+.char-orange .hand.left-hand { left: -8px; top: 50px; transform: rotate(-20deg); }
+.char-orange .hand.right-hand { right: -8px; top: 50px; transform: rotate(20deg); }
+.char-orange .mouth {
+  position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+  width: 20px; height: 10px;
+  border-bottom: 3px solid rgba(150,60,30,0.5);
+  border-radius: 0 0 50% 50%;
+  transition: all 0.4s;
+}
+
+/* ── Purple Tall ── */
+.char-purple { left: 100px; z-index: 4; }
+.char-purple .body {
+  width: 80px; height: 220px;
+  background: linear-gradient(180deg, #a569e6 0%, #7b3fc4 60%, #6230a0 100%);
+  border-radius: 42px 42px 35px 35px;
+  box-shadow: 0 10px 35px rgba(107,55,180,0.5), inset 0 -20px 40px rgba(60,20,100,0.15);
+  transform-origin: bottom center;
+}
+.char-purple .eye { width: 36px; height: 40px; top: 20px; }
+.char-purple .eye.left { left: 8px; }
+.char-purple .eye.right { left: 38px; }
+.char-purple .mouth {
+  position: absolute; top: 72px; left: 50%; transform: translateX(-50%);
+  width: 14px; height: 8px;
+  border-bottom: 3px solid rgba(50,20,80,0.4);
+  border-radius: 0 0 50% 50%;
+  transition: all 0.4s;
+}
+
+/* ── Dark Gray Cylinder ── */
+.char-gray { left: 200px; z-index: 3; }
+.char-gray .body {
+  width: 55px; height: 160px;
+  background: linear-gradient(180deg, #6a6a72 0%, #4a4a52 50%, #3a3a42 100%);
+  border-radius: 28px 28px 24px 24px;
+  box-shadow: 0 8px 25px rgba(50,50,60,0.5), inset 0 -15px 30px rgba(30,30,35,0.15);
+  transform-origin: bottom center;
+}
+.char-gray .eye { width: 28px; height: 30px; top: 18px; left: 50%; transform: translateX(-50%); }
+.char-gray .mouth {
+  position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+  width: 10px; height: 5px;
+  background: rgba(30,30,35,0.3); border-radius: 50%;
+  transition: all 0.4s;
+}
+
+/* ── Yellow Cylinder ── */
+.char-yellow { left: 260px; z-index: 2; }
+.char-yellow .body {
+  width: 90px; height: 140px;
+  background: linear-gradient(180deg, #ffe066 0%, #ffc933 50%, #f0b020 100%);
+  border-radius: 48px 48px 38px 38px;
+  box-shadow: 0 8px 30px rgba(220,170,30,0.5), inset 0 -15px 30px rgba(180,130,0,0.15);
+  transform-origin: bottom center;
+}
+.char-yellow .eye { width: 28px; height: 32px; top: 22px; }
+.char-yellow .eye.left { left: 14px; }
+.char-yellow .eye.right { left: 50px; }
+.char-yellow .mouth {
+  position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+  width: 18px; height: 10px;
+  border-bottom: 3px solid rgba(150,110,0,0.4);
+  border-radius: 0 0 50% 50%;
+  transition: all 0.4s;
+}
+
+/* ═══════════════════════════════════════
+   角色状态动画
+   ═══════════════════════════════════════ */
+
+/* ── Idle ── */
+@keyframes sway1 {
+  0%, 100% { transform: rotate(-1deg) translateY(0); }
+  50% { transform: rotate(1deg) translateY(-4px); }
+}
+@keyframes sway2 {
+  0%, 100% { transform: rotate(0.5deg) translateY(0); }
+  50% { transform: rotate(-0.8deg) translateY(-3px); }
+}
+@keyframes sway3 {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  50% { transform: rotate(-1.2deg) translateY(-5px); }
+}
+@keyframes breathe {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(1.02); }
+}
+.state-idle .char-orange { animation: sway1 3s ease-in-out infinite; }
+.state-idle .char-purple .body { animation: breathe 3.5s ease-in-out infinite; }
+.state-idle .char-gray { animation: sway2 4s ease-in-out infinite 0.5s; }
+.state-idle .char-yellow { animation: sway3 3.2s ease-in-out infinite 0.3s; }
+
+/* ── Email Input ── */
+.state-email .char-purple .body {
+  animation: none;
+  transform: scaleY(1.2) rotate(14deg) translateX(15px);
+  border-radius: 42px 42px 50px 25px;
+}
+.state-email .char-yellow { animation: none; transform: rotate(-12deg); }
+.state-email .char-yellow .eye { transform: scale(1.15); }
+.state-email .char-orange { animation: none; transform: translateX(10px); }
+.state-email .char-gray { animation: none; transform: translateX(10px) rotate(5deg); }
+
+/* ── Password Input ── */
+.state-password .char-orange .hand.left-hand {
+  top: 16px; left: 18px; transform: rotate(10deg) scale(1.3); z-index: 10;
+}
+.state-password .char-orange .hand.right-hand {
+  top: 16px; right: 18px; transform: rotate(-10deg) scale(1.3); z-index: 10;
+}
+.state-password .char-orange .peek-fingers { display: block; }
+.peek-fingers {
+  display: none;
+  position: absolute; top: 28px; left: 50%; transform: translateX(-50%);
+  z-index: 11;
+}
+.peek-fingers .finger-gap {
+  width: 4px; height: 14px; display: inline-block; margin: 0 6px;
+}
+.peek-fingers .finger-gap .peek-eye {
+  width: 8px; height: 10px; background: #fff; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+}
+.peek-fingers .finger-gap .peek-eye .mini-pupil {
+  width: 5px; height: 5px; background: #1a1a1a; border-radius: 50%;
+}
+.state-password .char-orange { animation: none; }
+.state-password .char-orange .eye { opacity: 0; }
+.state-password .char-orange .mouth { bottom: 26px; width: 12px; height: 6px; }
+.state-password .char-gray { animation: none; transform: rotateY(160deg); }
+.state-password .char-gray .body { transform: rotate(-8deg); }
+.state-password .char-gray .eye { transform: translateX(8px); }
+.state-password .char-purple { animation: none; }
+.state-password .char-purple .body { animation: none; transform: scaleY(0.9) rotate(-5deg); }
+.state-password .char-purple .eye { transform: scale(0.9); }
+.state-password .char-yellow { animation: none; transform: rotate(5deg) translateY(-5px); }
+
+/* ── Login/Register Button Hover ── */
+@keyframes jump {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-20px); }
+  60% { transform: translateY(-10px); }
+}
+.state-login-hover .character { animation: none !important; }
+.state-login-hover .char-orange { animation: jump 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+.state-login-hover .char-purple .body { animation: none; transform: scaleY(1.05); }
+.state-login-hover .char-yellow { animation: jump 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.1s !important; }
+.state-login-hover .char-gray {
+  animation: jump 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s !important;
+  transform: rotateY(0);
+}
+.state-login-hover .char-orange .mouth {
+  width: 26px; height: 14px;
+  border-bottom-width: 0; background: rgba(150,60,30,0.45);
+  border-radius: 0 0 50% 50%;
+}
+.state-login-hover .char-orange .eye { opacity: 1; }
+.state-login-hover .char-orange .peek-fingers { display: none; }
+.state-login-hover .char-orange .hand.left-hand { top: 50px; left: -8px; transform: rotate(-10deg); }
+.state-login-hover .char-orange .hand.right-hand { top: 50px; right: -8px; transform: rotate(10deg); }
+.state-login-hover .char-purple .mouth {
+  width: 20px; height: 12px;
+  border-bottom-width: 0; background: rgba(50,20,80,0.35);
+  border-radius: 0 0 50% 50%;
+}
+.state-login-hover .char-yellow .mouth {
+  width: 24px; height: 14px;
+  border-bottom-width: 0; background: rgba(150,110,0,0.35);
+  border-radius: 0 0 50% 50%;
+}
+
+/* ── Click Reactions ── */
+@keyframes clickBounce {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(-25px) scale(1.08, 0.92); }
+  50% { transform: translateY(0) scale(0.95, 1.05); }
+  70% { transform: translateY(-10px) scale(1.03, 0.97); }
+  100% { transform: translateY(0) scale(1); }
+}
+@keyframes clickSquish {
+  0% { transform: scaleX(1) scaleY(1); }
+  20% { transform: scaleX(1.25) scaleY(0.75); }
+  40% { transform: scaleX(0.9) scaleY(1.1); }
+  60% { transform: scaleX(1.08) scaleY(0.92); }
+  100% { transform: scaleX(1) scaleY(1); }
+}
+@keyframes clickSpin {
+  0% { transform: rotate(0deg) scale(1); }
+  30% { transform: rotate(-15deg) scale(1.1); }
+  60% { transform: rotate(10deg) scale(0.95); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+@keyframes clickWobble {
+  0% { transform: rotate(0deg); }
+  15% { transform: rotate(-25deg); }
+  30% { transform: rotate(20deg); }
+  45% { transform: rotate(-15deg); }
+  60% { transform: rotate(10deg); }
+  75% { transform: rotate(-5deg); }
+  100% { transform: rotate(0deg); }
+}
+.char-orange.clicked { animation: clickBounce 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+.char-orange.clicked .mouth {
+  width: 30px !important; height: 16px !important;
+  background: rgba(150,60,30,0.5) !important;
+  border-radius: 0 0 50% 50% !important;
+  border-bottom-width: 0 !important;
+}
+.char-purple.clicked .body { animation: clickSquish 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+.char-purple.clicked .mouth {
+  width: 22px !important; height: 14px !important;
+  background: rgba(50,20,80,0.4) !important;
+  border-radius: 50% !important;
+  border-bottom-width: 0 !important;
+}
+.char-gray.clicked { animation: clickSpin 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+.char-gray.clicked .eye { transform: scale(1.3) !important; }
+.char-yellow.clicked { animation: clickWobble 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) !important; }
+.char-yellow.clicked .mouth {
+  width: 26px !important; height: 14px !important;
+  background: rgba(150,110,0,0.4) !important;
+  border-radius: 0 0 50% 50% !important;
+  border-bottom-width: 0 !important;
+}
+.char-yellow.clicked .eye { transform: scale(1.2) !important; }
+
+/* ═══════════════════════════════════════
+   响应式
+   ═══════════════════════════════════════ */
+@media (max-width: 960px) {
+  .login-page { padding: 76px 12px 12px; }
+  .login-card { flex-direction: column; max-height: none; border-radius: 18px; }
+  .split-left { min-height: 220px; padding: 20px 20px 0; }
+  .split-right { padding: 30px 20px; }
+  .stage { max-width: 340px; height: 240px; }
+  .char-orange .body { width: 90px; height: 76px; }
+  .char-purple .body { width: 56px; height: 150px; }
+  .char-gray .body { width: 40px; height: 110px; }
+  .char-yellow .body { width: 64px; height: 100px; }
+  .char-purple { left: 70px; }
+  .char-gray { left: 145px; }
+  .char-yellow { left: 190px; }
+  .char-orange .eye { width: 22px; height: 24px; top: 16px; }
+  .char-orange .eye.left { left: 18px; }
+  .char-orange .eye.right { left: 48px; }
+  .char-purple .eye { width: 26px; height: 28px; top: 14px; }
+  .char-purple .eye.left { left: 4px; }
+  .char-purple .eye.right { left: 28px; }
+  .char-gray .eye { width: 20px; height: 22px; top: 12px; }
+  .char-yellow .eye { width: 20px; height: 22px; top: 16px; }
+  .char-yellow .eye.left { left: 10px; }
+  .char-yellow .eye.right { left: 36px; }
+}
+@media (max-width: 480px) {
+  .login-page { padding: 70px 8px 8px; }
+  .split-left { min-height: 180px; padding: 16px 16px 0; }
+  .split-right { padding: 24px 16px; }
+  .login-form-wrap h1,
+  .register-form-wrap h1,
+  .reset-form-wrap h1 { font-size: 1.6rem; }
+}

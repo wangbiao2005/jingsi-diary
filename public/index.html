@@ -35,9 +35,10 @@
   <ul class="nav-menu">
     <li><a href="/">首页</a></li>
     <li><a href="/posts">日记</a></li>
-    <li><a href="/about">关于我</a></li>
-    <li><a href="/subscribe">订阅</a></li>
-    <li><a href="/unsubscribe">退订</a></li>
+    <li><a href="/gallery">图片</a></li>
+    <li><a href="/videos">视频</a></li>
+    <li><a href="/music">音乐</a></li>
+    <li><a href="/profile">我的</a></li>
   </ul>
   <div class="nav-right">
     <div style="position:relative">
@@ -63,9 +64,10 @@
 <div class="mobile-drawer" id="mobile-drawer">
   <a href="/">首页</a>
   <a href="/posts">日记</a>
-  <a href="/about">关于我</a>
-  <a href="/subscribe">订阅</a>
-  <a href="/unsubscribe">退订</a>
+  <a href="/gallery">图片</a>
+  <a href="/videos">视频</a>
+  <a href="/music">音乐</a>
+  <a href="/profile">我的</a>
 </div>
 
 <section class="hero">
@@ -87,10 +89,10 @@
 
   <aside class="sidebar" role="complementary" aria-label="侧边栏">
     <div class="sidebar-card reveal">
-      <div class="author-avatar">
+      <div class="author-avatar" id="author-avatar">
         <svg viewBox="0 0 24 24" style="width:32px;height:32px;stroke:white;fill:none;stroke-width:1.5"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
       </div>
-      <h3 class="author-name">林晓雨</h3>
+      <h3 class="author-name" id="author-name">林晓雨</h3>
       <p class="author-bio">写字的人 / 喜欢雨天与旧书店 / 相信文字能让世界温柔一点点</p>
     </div>
     <div class="sidebar-card reveal">
@@ -100,16 +102,6 @@
     <div class="sidebar-card reveal">
       <p class="sidebar-title">最新文章</p>
       <div class="recent-list" id="recent-list"></div>
-    </div>
-    <div class="sidebar-card reveal">
-      <p class="sidebar-title">订阅更新</p>
-      <p style="font-size:0.8rem;color:var(--text-muted);margin-bottom:1rem;line-height:1.7;font-weight:300">每周一篇，不打扰，只送达最值得读的文字。</p>
-      <div class="subscribe-form">
-        <input type="email" class="subscribe-input" placeholder="your@email.com" id="sub-email">
-        <button class="subscribe-btn" id="sub-btn">订阅日记</button>
-        <div class="subscribe-message" id="sub-message"></div>
-        <a href="#" class="unsubscribe-link" id="unsub-link">退订</a>
-      </div>
     </div>
   </aside>
 </div>
@@ -133,19 +125,20 @@
 <div class="modal-overlay" id="login-modal" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
   <div class="modal login-modal">
     <div class="modal-header">
-      <h3 id="login-modal-title">管理员登录</h3>
+      <h3 id="login-modal-title">登录</h3>
       <button class="modal-close" id="login-modal-close" aria-label="关闭登录窗口"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
-    <div class="login-error" id="login-error"></div>
+    <div class="login-error" id="login-modal-error"></div>
     <div class="form-row">
-      <label class="form-label">用户名</label>
-      <input type="text" class="form-input" id="login-username" placeholder="输入用户名" autocomplete="username">
+      <label class="form-label">邮箱 / 管理员账号</label>
+      <input type="text" class="form-input" id="login-modal-email" placeholder="name@example.com" autocomplete="email">
     </div>
     <div class="form-row">
       <label class="form-label">密码</label>
-      <input type="password" class="form-input" id="login-password" placeholder="输入密码" autocomplete="current-password">
+      <input type="password" class="form-input" id="login-modal-password" placeholder="输入密码" autocomplete="current-password">
     </div>
-    <button class="publish-btn" id="login-btn">登录</button>
+    <button class="publish-btn" id="login-modal-btn">登录</button>
+    <p style="text-align:center;margin-top:12px;font-size:0.9rem;color:var(--text-light,#7a7062)">还没有账号？<a href="/register" style="color:var(--gold)">注册</a></p>
   </div>
 </div>
 
@@ -171,25 +164,32 @@
     <div class="form-row">
       <label class="form-label">文章内容 * <small style="color:var(--text-muted);font-weight:400">（支持 Markdown）</small></label>
       <div class="md-toolbar" id="md-toolbar">
-        <button type="button" data-md="bold" title="加粗 Ctrl+B"><strong>B</strong></button>
-        <button type="button" data-md="italic" title="斜体 Ctrl+I"><em>I</em></button>
-        <button type="button" data-md="heading" title="标题">H</button>
-        <button type="button" data-md="quote" title="引用">"</button>
-        <button type="button" data-md="ul" title="无序列表">•</button>
-        <button type="button" data-md="ol" title="有序列表">1.</button>
-        <button type="button" data-md="code" title="代码块">&lt;/&gt;</button>
-        <button type="button" data-md="link" title="链接">🔗</button>
-        <button type="button" data-md="preview" title="预览" id="md-preview-toggle">预览</button>
-        <span class="md-toolbar-sep"></span>
-        <button type="button" data-ai="polish" title="AI 润色" class="ai-btn">✨ 润色</button>
-        <button type="button" data-ai="expand" title="AI 扩写" class="ai-btn">📝 扩写</button>
-        <button type="button" data-ai="continue" title="AI 续写" class="ai-btn">📖 续写</button>
-        <button type="button" data-ai="summarize" title="生成摘要" class="ai-btn">📋 摘要</button>
+        <div class="toolbar-row">
+          <button type="button" data-md="bold" title="加粗 Ctrl+B"><strong>B</strong></button>
+          <button type="button" data-md="italic" title="斜体 Ctrl+I"><em>I</em></button>
+          <button type="button" data-md="heading" title="标题">H</button>
+          <button type="button" data-md="quote" title="引用">"</button>
+          <button type="button" data-md="ul" title="无序列表">•</button>
+          <button type="button" data-md="ol" title="有序列表">1.</button>
+          <button type="button" data-md="code" title="代码块">&lt;/&gt;</button>
+          <button type="button" data-md="link" title="链接 Ctrl+K">🔗</button>
+          <button type="button" data-md="image" title="插入图片 Ctrl+Shift+K">🖼️</button>
+          <button type="button" data-md="preview" title="预览 Ctrl+Shift+V" id="md-preview-toggle">预览</button>
+        </div>
+        <div class="toolbar-row toolbar-ai-row">
+          <span class="toolbar-ai-label">AI</span>
+          <button type="button" data-ai="polish" title="AI 润色" class="ai-btn">✨ 润色</button>
+          <button type="button" data-ai="expand" title="AI 扩写" class="ai-btn">📝 扩写</button>
+          <button type="button" data-ai="continue" title="AI 续写" class="ai-btn">📖 续写</button>
+          <button type="button" data-ai="summarize" title="生成摘要" class="ai-btn">📋 摘要</button>
+          <button type="button" data-ai="undo" title="撤销 AI 修改" class="ai-btn" id="ai-undo-btn" style="display:none">↩ 撤销</button>
+        </div>
       </div>
       <div class="md-editor-wrap">
         <textarea class="form-textarea" id="post-content" placeholder="写下今天的故事……支持 Markdown 语法。&#10;&#10;# 标题&#10;**加粗** *斜体*&#10;> 引用&#10;- 列表"></textarea>
         <div class="md-preview" id="md-preview" style="display:none"></div>
       </div>
+      <div class="editor-status"><span class="word-count" id="word-count">0 字</span></div>
     </div>
     <div class="upload-area" id="drop-zone">
       <svg viewBox="0 0 24 24" style="width:28px;height:28px;stroke:var(--gold);fill:none;stroke-width:1.5;margin-bottom:0.5rem"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -197,6 +197,25 @@
     </div>
     <div class="file-previews" id="file-previews"></div>
     <button class="publish-btn" id="publish-btn">确认发布</button>
+  </div>
+</div>
+
+<!-- 链接/图片输入对话框 -->
+<div class="modal-overlay" id="md-input-modal" role="dialog" aria-modal="true">
+  <div class="modal" style="width:400px;padding:1.8rem">
+    <div class="modal-header" style="margin-bottom:1rem">
+      <h3 id="md-input-title">插入链接</h3>
+      <button class="modal-close" id="md-input-close" aria-label="关闭"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="form-row">
+      <label class="form-label" id="md-input-label-text">链接文字</label>
+      <input type="text" class="form-input" id="md-input-text" placeholder="显示的文字">
+    </div>
+    <div class="form-row">
+      <label class="form-label" id="md-input-label-url">网址</label>
+      <input type="url" class="form-input" id="md-input-url" placeholder="https://">
+    </div>
+    <button class="publish-btn" id="md-input-confirm">确认插入</button>
   </div>
 </div>
 

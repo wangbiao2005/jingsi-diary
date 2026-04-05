@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="静思日记 · 视频集 — 用镜头捕捉生活中的动人时刻">
+  <title>视频 - 静思日记</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/videos.css">
+</head>
+<body>
+<a href="#main-content" class="skip-link">跳到内容</a>
+<div id="bg-layer"></div>
+<div class="site-overlay"></div>
+
+<nav id="nav" role="navigation" aria-label="主导航">
+  <a href="/" class="nav-logo">静<span>思</span>日记</a>
+  <ul class="nav-menu">
+    <li><a href="/">首页</a></li>
+    <li><a href="/posts">日记</a></li>
+    <li><a href="/gallery">图片</a></li>
+    <li><a href="/videos">视频</a></li>
+    <li><a href="/music">音乐</a></li>
+    <li><a href="/profile">我的</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="theme-btn" aria-label="切换主题"></button>
+    <button class="hamburger" id="hamburger" aria-label="打开菜单"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<div class="mobile-drawer" id="mobile-drawer">
+  <a href="/">首页</a>
+  <a href="/posts">日记</a>
+  <a href="/gallery">图片</a>
+  <a href="/videos">视频</a>
+  <a href="/music">音乐</a>
+  <a href="/profile">我的</a>
+</div>
+
+<div class="page-wrap" role="main" id="main-content">
+  <h1 class="page-title fade-in">视频集</h1>
+  <p class="page-subtitle fade-in">用镜头捕捉生活中的动人时刻。</p>
+
+  <div class="video-grid" id="video-grid"></div>
+
+  <div class="video-empty" id="video-empty" style="display:none">
+    <div class="video-empty-icon">🎬</div>
+    <p>还没有视频，敬请期待。</p>
+  </div>
+
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<!-- FAB 上传按钮 -->
+<button class="fab" id="fab-btn" aria-label="上传视频">
+  <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button>
+
+<!-- 上传弹窗 -->
+<div class="upload-modal-overlay" id="upload-overlay" style="display:none">
+  <div class="upload-modal">
+    <button class="upload-modal-close" id="upload-close" aria-label="关闭">×</button>
+    <h3>上传视频</h3>
+    <div class="form-row">
+      <input type="text" id="video-name" placeholder="视频标题（选填）">
+    </div>
+    <div class="form-row">
+      <textarea id="video-desc" rows="2" placeholder="视频描述（选填）"></textarea>
+    </div>
+    <div class="file-row">
+      <label class="file-label" for="video-file">🎬 选择视频</label>
+      <input type="file" id="video-file" accept="video/*">
+      <span class="file-name" id="video-file-name"></span>
+    </div>
+    <div class="file-row">
+      <label class="file-label" for="cover-file">🖼️ 自定义封面（选填）</label>
+      <input type="file" id="cover-file" accept="image/*">
+      <span class="file-name" id="cover-file-name"></span>
+    </div>
+    <p style="font-size:0.75rem;color:var(--text-muted);margin:0 0 0.4rem">不上传封面则自动截取视频第1秒作为缩略图</p>
+    <div class="upload-progress-wrap" id="upload-progress-wrap" style="display:none">
+      <div class="upload-progress-bar"><div class="upload-progress-fill" id="upload-progress-fill"></div></div>
+      <span class="upload-progress-text" id="upload-progress-text">0%</span>
+    </div>
+    <div class="form-actions">
+      <button class="submit-btn" id="upload-btn">上传</button>
+      <span class="upload-status" id="upload-status"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 视频播放弹窗 -->
+<div class="video-modal" id="video-modal" role="dialog" aria-label="视频播放">
+  <button class="video-modal-close" id="modal-close" aria-label="关闭">×</button>
+  <video id="modal-video" controls></video>
+</div>
+
+<footer>
+  <div class="footer-logo">静思日记</div>
+  <div class="footer-copy">© 2026 林晓雨 · 用文字丈量世界</div>
+</footer>
+
+<div class="toast-container" id="toast-container"></div>
+<script src="/js/app.js"></script>
+<script src="/js/videos.js"></script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="静思日记 · 音乐 — 聆听生活中的美好旋律">
+  <title>音乐 - 静思日记</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/music.css">
+</head>
+<body>
+<a href="#main-content" class="skip-link">跳到内容</a>
+<div id="bg-layer"></div>
+<div class="site-overlay"></div>
+
+<nav id="nav" role="navigation" aria-label="主导航">
+  <a href="/" class="nav-logo">静<span>思</span>日记</a>
+  <ul class="nav-menu">
+    <li><a href="/">首页</a></li>
+    <li><a href="/posts">日记</a></li>
+    <li><a href="/gallery">图片</a></li>
+    <li><a href="/videos">视频</a></li>
+    <li><a href="/music">音乐</a></li>
+    <li><a href="/profile">我的</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="theme-btn" aria-label="切换主题"></button>
+    <button class="hamburger" id="hamburger" aria-label="打开菜单"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<div class="mobile-drawer" id="mobile-drawer">
+  <a href="/">首页</a>
+  <a href="/posts">日记</a>
+  <a href="/gallery">图片</a>
+  <a href="/videos">视频</a>
+  <a href="/music">音乐</a>
+  <a href="/profile">我的</a>
+</div>
+
+<div class="page-wrap" role="main" id="main-content">
+  <h1 class="page-title fade-in">音乐</h1>
+  <p class="page-subtitle fade-in">聆听生活中的美好旋律。</p>
+
+  <div class="music-list" id="music-list"></div>
+
+  <div class="music-empty" id="music-empty" style="display:none">
+    <div class="music-empty-icon">🎵</div>
+    <p>还没有音乐，敬请期待。</p>
+  </div>
+
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<!-- FAB 上传按钮 -->
+<button class="fab" id="fab-btn" aria-label="上传音乐">
+  <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button>
+
+<!-- 上传弹窗 -->
+<div class="upload-modal-overlay" id="upload-overlay" style="display:none">
+  <div class="upload-modal">
+    <button class="upload-modal-close" id="upload-close" aria-label="关闭">×</button>
+    <h3>上传音乐</h3>
+    <div class="form-row form-row-inline">
+      <input type="text" id="music-name" placeholder="歌曲名称（选填）">
+      <input type="text" id="music-artist" placeholder="艺术家（选填）">
+    </div>
+    <div class="file-row">
+      <label class="file-label" for="music-file">🎵 选择音乐</label>
+      <input type="file" id="music-file" accept="audio/*">
+      <span class="file-name" id="music-file-name"></span>
+    </div>
+    <div class="file-row">
+      <label class="file-label" for="music-cover">🖼 封面图</label>
+      <input type="file" id="music-cover" accept="image/*">
+      <span class="file-name" id="cover-file-name"></span>
+      <span style="font-size:0.75rem;color:var(--text-muted)">选填</span>
+    </div>
+    <div class="upload-progress-wrap" id="upload-progress-wrap" style="display:none">
+      <div class="upload-progress-bar"><div class="upload-progress-fill" id="upload-progress-fill"></div></div>
+      <span class="upload-progress-text" id="upload-progress-text">0%</span>
+    </div>
+    <div class="form-actions">
+      <button class="submit-btn" id="upload-btn">上传</button>
+      <span class="upload-status" id="upload-status"></span>
+    </div>
+  </div>
+</div>
+
+<!-- 底部播放器 -->
+<div class="music-player" id="music-player">
+  <div class="player-cover" id="player-cover">🎵</div>
+  <div class="player-info">
+    <div class="player-name" id="player-name">未播放</div>
+    <div class="player-artist" id="player-artist"></div>
+  </div>
+  <div class="player-controls">
+    <button class="player-btn" id="player-prev" aria-label="上一首">⏮</button>
+    <button class="player-btn player-btn-play" id="player-play" aria-label="播放">▶</button>
+    <button class="player-btn" id="player-next" aria-label="下一首">⏭</button>
+  </div>
+  <div class="player-progress">
+    <input type="range" id="player-seek" min="0" max="100" value="0" class="player-seek">
+    <div class="player-time"><span id="player-current">0:00</span> / <span id="player-duration">0:00</span></div>
+  </div>
+  <audio id="audio-el"></audio>
+</div>
+
+<footer>
+  <div class="footer-logo">静思日记</div>
+  <div class="footer-copy">© 2026 林晓雨 · 用文字丈量世界</div>
+</footer>
+
+<div class="toast-container" id="toast-container"></div>
+<script src="/js/app.js"></script>
+<script src="/js/music.js"></script>
+</body>
+</html>

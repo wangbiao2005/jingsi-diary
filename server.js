@@ -13,6 +13,7 @@ const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
+const { Readable } = require('stream');
 const { body, validationResult } = require('express-validator');
 const winston = require('winston');
 require('winston-daily-rotate-file');
@@ -27,9 +28,24 @@ const bcrypt = require('bcryptjs');
 const { LRUCache } = require('lru-cache');
 const morgan = require('morgan');
 const cron = require('node-cron');
-const emailQueue = require('./email-queue');
-const emailTemplate = require('./email-template');
 const cloudinary = require('cloudinary').v2;
+
+// 修复中文文件名乱码：仅在检测到疑似 mojibake 时才做 latin1 -> utf8
+function fixOriginalName(file) {
+  const original = file?.originalname || '';
+  if (!original) return '';
+
+  const hasCJK = (s) => /[\u4e00-\u9fff]/.test(s);
+  if (hasCJK(original)) return original;
+
+  try {
+    const decoded = Buffer.from(original, 'latin1').toString('utf8');
+    if (hasCJK(decoded) && !decoded.includes('�')) return decoded;
+  } catch {}
+
+  return original;
+}
+const { execFile } = require('child_process');
 
 // 加载环境变量
 require('dotenv').config();
@@ -64,6 +80,61 @@ async function uploadToCloudinary(filePath, resourceType = 'image') {
     logger.error(`Cloudinary 上传失败: ${err.message}`);
     return null;
   }
+}
+
+function toClientMediaUrl(url) {
+  if (!url) return url;
+  if (/^https:\/\/res\.cloudinary\.com\//i.test(url)) {
+    return `/api/media-proxy?u=${encodeURIComponent(url)}`;
+  }
+  return url;
+}
+
+// ── ffmpeg 视频缩略图 ──────────────────────────────
+const FFMPEG_PATH = path.join(__dirname, 'ffmpeg-master-latest-win64-gpl-shared', 'bin', 'ffmpeg.exe');
+const ffmpegAvailable = fs.existsSync(FFMPEG_PATH);
+if (ffmpegAvailable) console.log('🎬 ffmpeg 已就绪');
+
+function generateVideoThumbnail(videoPath) {
+  return new Promise((resolve) => {
+    if (!ffmpegAvailable) return resolve(null);
+    const thumbPath = videoPath.replace(/\.[^.]+$/, '_thumb.jpg');
+    execFile(FFMPEG_PATH, [
+      '-i', videoPath,
+      '-ss', '00:00:01',
+      '-vframes', '1',
+      '-vf', 'scale=480:-1',
+      '-q:v', '6',
+      '-y', thumbPath
+    ], { timeout: 15000 }, (err) => {
+      if (err || !fs.existsSync(thumbPath)) return resolve(null);
+      resolve(thumbPath);
+    });
+  });
+}
+
+// 将视频转为浏览器兼容编码（H.264 + AAC），减少“黑屏仅播放器”的情况
+function transcodeVideoForWeb(inputPath) {
+  return new Promise((resolve) => {
+    if (!ffmpegAvailable) return resolve(inputPath);
+
+    const outputPath = inputPath.replace(/\.[^.]+$/, '_web.mp4');
+    execFile(FFMPEG_PATH, [
+      '-i', inputPath,
+      '-c:v', 'libx264',
+      '-preset', 'veryfast',
+      '-crf', '23',
+      '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac',
+      '-b:a', '128k',
+      '-movflags', '+faststart',
+      '-y', outputPath
+    ], { timeout: 120000 }, (err) => {
+      if (err || !fs.existsSync(outputPath)) return resolve(inputPath);
+      fs.unlink(inputPath, () => {});
+      resolve(outputPath);
+    });
+  });
 }
 
 // ── 启动环境校验 ──────────────────────────────────
@@ -151,19 +222,13 @@ transporter.verify().then(() => {
 });
 
 // ── 数据库初始化（SQLite via better-sqlite3）──────────
-const { db, stmts, insertSeedData, DB_PATH } = require('./database');
+const { db, stmts, insertSeedData, seedAdminUser, DB_PATH } = require('./database');
 
 // 写入示例数据（仅空表时）
 insertSeedData();
 
-// ── 初始化邮件队列 ──────────────────────────────
-emailQueue.init({
-  transporter,
-  logger,
-  stmts,
-  db,
-  emailUser: process.env.EMAIL_USER,
-});
+// 管理员账号 seed
+seedAdminUser();
 
 // ── 中间件 ─────────────────────────────────────
 app.use(compression());
@@ -181,9 +246,9 @@ app.use(helmet({
       defaultSrc: ["'self'"],
       scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://unpkg.com"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://fonts.googleapis.com"],
-      imgSrc: ["'self'", "data:", "blob:", "/uploads/", "https://res.cloudinary.com"],
+      imgSrc: ["'self'", "data:", "blob:", "https://res.cloudinary.com"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdn.jsdelivr.net"],
-      mediaSrc: ["'self'", "/uploads/", "https://res.cloudinary.com"],
+      mediaSrc: ["'self'", "https://res.cloudinary.com"],
       connectSrc: ["'self'"],
       frameSrc: ["'none'"],
       objectSrc: ["'none'"],
@@ -265,6 +330,7 @@ app.use((err, req, res, next) => {
 });
 
 // ── JWT 认证中间件 ──────────────────────────────
+// authMiddleware: 验证登录态（所有已登录用户可通过）
 const authMiddleware = (req, res, next) => {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -273,6 +339,8 @@ const authMiddleware = (req, res, next) => {
   const token = authHeader.split(' ')[1];
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    req.user = decoded;
+    // 向后兼容：旧代码中 req.admin 仍可用
     req.admin = decoded;
     next();
   } catch (err) {
@@ -280,13 +348,72 @@ const authMiddleware = (req, res, next) => {
   }
 };
 
+// adminMiddleware: 验证管理员权限（必须是 admin 角色）
+const adminMiddleware = (req, res, next) => {
+  authMiddleware(req, res, () => {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ error: '权限不足，仅管理员可操作' });
+    }
+    next();
+  });
+};
+
 // ── 文件上传 ────────────────────────────────────
-const ALLOWED_MIMETYPES = new Set([
-  'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'video/mp4'
+const IMAGE_MIME_TYPES = new Set([
+  'image/jpeg', 'image/jpg', 'image/pjpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif'
+]);
+const VIDEO_MIME_TYPES = new Set([
+  'video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska', 'application/mp4'
+]);
+const AUDIO_MIME_TYPES = new Set([
+  'audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/flac', 'audio/aac', 'audio/ogg',
+  'audio/mp4', 'audio/x-m4a', 'audio/aiff', 'audio/opus', 'audio/webm'
 ]);
 
+const IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.gif', '.webp', '.avif']);
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.webm', '.mov', '.m4v', '.avi', '.mkv']);
+const AUDIO_EXTENSIONS = new Set(['.mp3', '.wav', '.flac', '.aac', '.ogg', '.m4a', '.aiff', '.opus']);
+
+function getFileExt(file) {
+  return path.extname(file?.originalname || '').toLowerCase();
+}
+
+function isImageFile(file) {
+  const ext = getFileExt(file);
+  return IMAGE_MIME_TYPES.has(file.mimetype) || IMAGE_EXTENSIONS.has(ext);
+}
+
+function isVideoFile(file) {
+  const ext = getFileExt(file);
+  return VIDEO_MIME_TYPES.has(file.mimetype) || VIDEO_EXTENSIONS.has(ext);
+}
+
+function isAudioFile(file) {
+  const ext = getFileExt(file);
+  return AUDIO_MIME_TYPES.has(file.mimetype) || AUDIO_EXTENSIONS.has(ext);
+}
+
+const ALLOWED_MIMETYPES = new Set([
+  ...IMAGE_MIME_TYPES,
+  ...VIDEO_MIME_TYPES,
+  ...AUDIO_MIME_TYPES,
+  'application/octet-stream'
+]);
+
+// 根据文件类型决定存放子目录
+function getUploadSubdir(file, fieldname) {
+  if (fieldname === 'cover') return 'uploads/covers';
+  if (isVideoFile(file)) return 'uploads/videos';
+  if (isAudioFile(file)) return 'uploads/music';
+  return 'uploads/images';
+}
+
 const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, 'uploads/'),
+  destination: (req, file, cb) => {
+    const subdir = getUploadSubdir(file, file.fieldname);
+    fs.mkdirSync(subdir, { recursive: true });
+    cb(null, subdir);
+  },
   filename: (req, file, cb) => {
     const hash = crypto.randomBytes(16).toString('hex');
     const ext = path.extname(file.originalname).toLowerCase();
@@ -297,10 +424,13 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-  if (ALLOWED_MIMETYPES.has(file.mimetype)) {
+  const byMime = ALLOWED_MIMETYPES.has(file.mimetype);
+  const byExt = isImageFile(file) || isVideoFile(file) || isAudioFile(file);
+
+  if (byMime || byExt) {
     cb(null, true);
   } else {
-    cb(new Error(`不允许的文件类型: ${file.mimetype}，仅支持 JPEG、PNG、GIF、WebP 图片和 MP4 视频`), false);
+    cb(new Error(`不允许的文件类型: ${file.mimetype}，请上传常见图片（jpg/png/webp）、视频（mp4/webm/mov）或音频（mp3/wav/m4a 等）`), false);
   }
 };
 
@@ -308,9 +438,9 @@ const upload = multer({
   storage,
   fileFilter,
   limits: {
-    fileSize: 10 * 1024 * 1024,   // 单个文件最大 10MB
+    fileSize: 100 * 1024 * 1024,   // 单个文件最大 100MB（视频可能较大）
     files: 20,
-    fieldSize: 50 * 1024 * 1024    // 总大小限制 50MB
+    fieldSize: 50 * 1024 * 1024
   },
 });
 
@@ -345,9 +475,9 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// POST /api/login（含独立严格限流）
+// POST /api/login（统一登录：管理员 + 普通用户）
 app.post('/api/login', loginLimiter, [
-  body('username').trim().notEmpty().withMessage('用户名不能为空'),
+  body('email').trim().notEmpty().withMessage('邮箱不能为空'),
   body('password').trim().notEmpty().withMessage('密码不能为空')
 ], async (req, res) => {
   const errors = validationResult(req);
@@ -355,39 +485,316 @@ app.post('/api/login', loginLimiter, [
     return res.status(400).json({ error: errors.array()[0].msg });
   }
 
-  const { username, password } = req.body;
-  const adminUser = process.env.ADMIN_USER || 'admin';
-  const adminPassHash = process.env.ADMIN_PASS_HASH;
+  const { email, password } = req.body;
 
-  if (!adminPassHash) {
-    logger.error('ADMIN_PASS_HASH 未配置');
-    return res.status(500).json({ error: '服务器认证未配置' });
+  // 从 users 表查询用户
+  const user = stmts.getUserByEmail.get(email);
+  if (!user || !bcrypt.compareSync(password, user.password_hash)) {
+    logger.warn(`登录失败: ${email}`);
+    return res.status(401).json({ error: '邮箱或密码错误' });
   }
 
-  if (username !== adminUser || !bcrypt.compareSync(password, adminPassHash)) {
-    logger.warn(`登录失败: ${username}`);
-    return res.status(401).json({ error: '用户名或密码错误' });
-  }
-
-  const token = jwt.sign({ username: adminUser, role: 'admin' }, process.env.JWT_SECRET, { expiresIn: '24h' });
-  logger.info(`管理员登录成功: ${adminUser}`);
-  res.json({ token, expiresIn: 86400 });
+  const token = jwt.sign(
+    { userId: user.id, email: user.email, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn: '24h' }
+  );
+  logger.info(`${user.role === 'admin' ? '管理员' : '用户'}登录成功: ${user.email}`);
+  res.json({
+    token,
+    expiresIn: 86400,
+    user: { id: user.id, email: user.email, nickname: user.nickname, role: user.role, avatar: user.avatar }
+  });
 });
 
-// POST /api/upload-bg（需要认证）
+// ── 验证码限流 ──────────────────────────────────
+const codeLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,  // 1 小时
+  max: isDev ? 50 : 10,
+  message: { error: '验证码发送过于频繁，请稍后再试' },
+  keyGenerator: (req) => req.ip,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+// POST /api/send-code（发送注册/重置验证码）
+app.post('/api/send-code', codeLimiter, [
+  body('email').isEmail().normalizeEmail().withMessage('请输入有效的邮箱地址'),
+  body('type').optional().isIn(['register', 'reset']).withMessage('无效的验证码类型')
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ error: errors.array()[0].msg });
+  }
+
+  const email = req.body.email.toLowerCase();
+  const type = req.body.type || 'register';
+
+  // 注册时检查邮箱是否已被注册
+  if (type === 'register') {
+    const existingUser = stmts.getUserByEmail.get(email);
+    if (existingUser) {
+      return res.status(400).json({ error: '该邮箱已注册，请直接登录' });
+    }
+  }
+
+  // 重置密码时检查邮箱是否存在
+  if (type === 'reset') {
+    const existingUser = stmts.getUserByEmail.get(email);
+    if (!existingUser) {
+      return res.status(400).json({ error: '该邮箱尚未注册' });
+    }
+  }
+
+  // 检查 60 秒内是否已发过
+  const latest = stmts.getLatestVerifyCode.get(email, type);
+  if (latest) {
+    const createdAt = new Date(latest.created_at).getTime();
+    if (Date.now() - createdAt < 60 * 1000) {
+      return res.status(429).json({ error: '请 60 秒后再次发送' });
+    }
+  }
+
+  // 生成 6 位验证码
+  const code = String(Math.floor(100000 + Math.random() * 900000));
+  const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+  const now = new Date().toISOString();
+
+  stmts.insertVerifyCode.run({ email, code, type, expires_at: expiresAt, created_at: now });
+
+  // 发送邮件
+  try {
+    const typeText = type === 'register' ? '注册' : '重置密码';
+    await transporter.sendMail({
+      from: `"静思日记" <${process.env.EMAIL_USER}>`,
+      to: email,
+      subject: `静思日记 — ${typeText}验证码`,
+      html: `
+        <div style="max-width:420px;margin:0 auto;padding:24px;font-family:'PingFang SC','Microsoft YaHei',sans-serif;color:#2c2820;">
+          <h2 style="font-size:1.3rem;margin-bottom:8px;">静思日记</h2>
+          <p style="color:#7a7060;font-size:0.9rem;margin-bottom:20px;">您的${typeText}验证码</p>
+          <div style="background:#fdfaf4;border:1px solid #e8e0d0;border-radius:12px;padding:24px;text-align:center;margin-bottom:20px;">
+            <span style="font-size:2rem;font-weight:700;letter-spacing:0.3em;color:#b8956a;">${code}</span>
+          </div>
+          <p style="font-size:0.82rem;color:#7a7060;">验证码 5 分钟内有效，请勿泄露给他人。</p>
+          <p style="font-size:0.78rem;color:#b0a898;margin-top:16px;">如果这不是您本人的操作，请忽略此邮件。</p>
+        </div>
+      `
+    });
+    logger.info(`验证码发送成功: ${email} (${type})`);
+    res.json({ message: '验证码已发送，请查收邮箱' });
+  } catch (err) {
+    logger.error(`验证码发送失败: ${err.message}`);
+    res.status(500).json({ error: '验证码发送失败，请稍后重试' });
+  }
+});
+
+// POST /api/register（邮箱 + 验证码 + 密码注册）
+app.post('/api/register', writeLimiter, [
+  body('email').isEmail().normalizeEmail().withMessage('请输入有效的邮箱地址'),
+  body('code').trim().isLength({ min: 6, max: 6 }).withMessage('验证码为 6 位数字'),
+  body('password').isLength({ min: 6, max: 100 }).withMessage('密码长度 6-100 位')
+], async (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ error: errors.array()[0].msg });
+  }
+
+  const { email, code, password } = req.body;
+  const emailLower = email.toLowerCase();
+
+  // 检查邮箱是否已注册
+  const existingUser = stmts.getUserByEmail.get(emailLower);
+  if (existingUser) {
+    return res.status(400).json({ error: '该邮箱已注册' });
+  }
+
+  // 验证码校验
+  const record = stmts.getLatestVerifyCode.get(emailLower, 'register');
+  if (!record) {
+    return res.status(400).json({ error: '请先获取验证码' });
+  }
+  if (record.code !== code) {
+    return res.status(400).json({ error: '验证码错误' });
+  }
+  if (new Date(record.expires_at).getTime() < Date.now()) {
+    return res.status(400).json({ error: '验证码已过期，请重新获取' });
+  }
+
+  // 标记验证码已使用
+  stmts.markVerifyCodeUsed.run(record.id);
+
+  // 创建用户
+  const salt = bcrypt.genSaltSync(10);
+  const passwordHash = bcrypt.hashSync(password, salt);
+  const now = new Date().toISOString();
+
+  const result = stmts.insertUser.run({
+    email: emailLower,
+    password_hash: passwordHash,
+    nickname: emailLower.split('@')[0],
+    role: 'user',
+    created_at: now,
+    updated_at: now,
+  });
+
+  const userId = result.lastInsertRowid;
+  const token = jwt.sign(
+    { userId, email: emailLower, role: 'user' },
+    process.env.JWT_SECRET,
+    { expiresIn: '24h' }
+  );
+
+  logger.info(`新用户注册: ${emailLower}`);
+  res.status(201).json({
+    token,
+    expiresIn: 86400,
+    user: { id: userId, email: emailLower, nickname: emailLower.split('@')[0], role: 'user', avatar: '' }
+  });
+});
+
+// GET /api/user/profile（获取当前用户信息）
+app.get('/api/user/profile', authMiddleware, (req, res) => {
+  const user = stmts.getUserById.get(req.user.userId);
+  if (!user) return res.status(404).json({ error: '用户不存在' });
+  res.json(user);
+});
+
+// PUT /api/user/profile（修改昵称/头像）
+app.put('/api/user/profile', authMiddleware, [
+  body('nickname').optional().trim().isLength({ max: 30 }).withMessage('昵称最长 30 个字符'),
+  body('avatar').optional().trim().isLength({ max: 500 }).withMessage('头像 URL 过长')
+], (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ error: errors.array()[0].msg });
+  }
+
+  const user = stmts.getUserById.get(req.user.userId);
+  if (!user) return res.status(404).json({ error: '用户不存在' });
+
+  stmts.updateUserProfile.run({
+    id: req.user.userId,
+    nickname: req.body.nickname !== undefined ? req.body.nickname : user.nickname,
+    avatar: req.body.avatar !== undefined ? req.body.avatar : user.avatar,
+    updated_at: new Date().toISOString()
+  });
+
+  const updated = stmts.getUserById.get(req.user.userId);
+  res.json(updated);
+});
+
+// PUT /api/user/password（修改密码）
+app.put('/api/user/password', authMiddleware, (req, res) => {
+  const { oldPassword, newPassword } = req.body;
+  if (!oldPassword || !newPassword) {
+    return res.status(400).json({ error: '请填写完整' });
+  }
+  if (newPassword.length < 6) {
+    return res.status(400).json({ error: '新密码至少 6 位' });
+  }
+
+  const user = stmts.getUserByIdWithPassword.get(req.user.userId);
+  if (!user) return res.status(404).json({ error: '用户不存在' });
+
+  const match = bcrypt.compareSync(oldPassword, user.password_hash);
+  if (!match) return res.status(400).json({ error: '原密码错误' });
+
+  const hash = bcrypt.hashSync(newPassword, 10);
+  stmts.updateUserPassword.run({
+    id: req.user.userId,
+    password_hash: hash,
+    updated_at: new Date().toISOString()
+  });
+
+  res.json({ message: '密码已更新' });
+});
+
+// POST /api/user/avatar（头像上传）
+app.post('/api/user/avatar', authMiddleware, upload.single('avatar'), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: '请选择头像图片' });
+  }
+  const localPath = `/${req.file.destination}/${req.file.filename}`;
+  const cdnUrl = await uploadToCloudinary(req.file.path);
+  const avatarUrl = cdnUrl || localPath;
+
+  stmts.updateUserProfile.run({
+    id: req.user.userId,
+    nickname: stmts.getUserById.get(req.user.userId).nickname,
+    avatar: avatarUrl,
+    updated_at: new Date().toISOString()
+  });
+
+  const updated = stmts.getUserById.get(req.user.userId);
+  logger.info(`用户 ${req.user.userId} 更新头像: ${avatarUrl}`);
+  res.json(updated);
+});
+
+// POST /api/reset-password（通过验证码重置密码）
+app.post('/api/reset-password', writeLimiter, [
+  body('email').isEmail().normalizeEmail().withMessage('请输入有效的邮箱地址'),
+  body('code').trim().isLength({ min: 6, max: 6 }).withMessage('验证码为 6 位数字'),
+  body('password').isLength({ min: 6, max: 100 }).withMessage('密码长度 6-100 位')
+], (req, res) => {
+  const errors = validationResult(req);
+  if (!errors.isEmpty()) {
+    return res.status(400).json({ error: errors.array()[0].msg });
+  }
+
+  const { email, code, password } = req.body;
+  const emailLower = email.toLowerCase();
+
+  const record = stmts.getLatestVerifyCode.get(emailLower, 'reset');
+  if (!record) {
+    return res.status(400).json({ error: '请先获取验证码' });
+  }
+  if (record.code !== code) {
+    return res.status(400).json({ error: '验证码错误' });
+  }
+  if (new Date(record.expires_at).getTime() < Date.now()) {
+    return res.status(400).json({ error: '验证码已过期，请重新获取' });
+  }
+
+  stmts.markVerifyCodeUsed.run(record.id);
+
+  const user = stmts.getUserByEmail.get(emailLower);
+  if (!user) {
+    return res.status(400).json({ error: '用户不存在' });
+  }
+
+  const hash = bcrypt.hashSync(password, 10);
+  stmts.updateUserPassword.run({
+    id: user.id,
+    password_hash: hash,
+    updated_at: new Date().toISOString()
+  });
+
+  logger.info(`用户 ${emailLower} 通过验证码重置密码成功`);
+  res.json({ message: '密码已重置，请使用新密码登录' });
+});
+
+// GET /api/admin-profile（获取管理员公开信息，用于首页侧栏）
+app.get('/api/admin-profile', (req, res) => {
+  const admin = db.prepare('SELECT nickname, avatar FROM users WHERE role = ? LIMIT 1').get('admin');
+  if (!admin) return res.json({ nickname: '林晓雨', avatar: '' });
+  res.json({ nickname: admin.nickname || '林晓雨', avatar: admin.avatar || '' });
+});
+
+// POST /api/upload-bg（需要登录 — 所有用户可改自己的背景）
 app.post('/api/upload-bg', authMiddleware, upload.single('file'), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ error: '无文件上传' });
   }
-  const localPath = `/uploads/${req.file.filename}`;
+  const localPath = `/${req.file.destination}/${req.file.filename}`;
   const cdnUrl = await uploadToCloudinary(req.file.path);
   const finalUrl = cdnUrl || localPath;
   logger.info(`背景上传成功: ${finalUrl}`);
   res.json({ url: finalUrl });
 });
 
-// POST /api/ai-assist（AI 写作辅助，需要认证）
-app.post('/api/ai-assist', authMiddleware, express.json(), async (req, res) => {
+// POST /api/ai-assist（AI 写作辅助，仅管理员）
+app.post('/api/ai-assist', adminMiddleware, express.json(), async (req, res) => {
   const apiKey = process.env.AI_API_KEY;
   const apiUrl = process.env.AI_API_URL || 'https://api.deepseek.com/v1/chat/completions';
   const model = process.env.AI_MODEL || 'deepseek-chat';
@@ -472,8 +879,8 @@ app.get('/api/posts/:id', (req, res) => {
   res.json({ ...post, media: JSON.stringify(media) });
 });
 
-// POST /api/posts（需要认证）
-app.post('/api/posts', authMiddleware, upload.array('files', 20), [
+// POST /api/posts（仅管理员）
+app.post('/api/posts', adminMiddleware, upload.array('files', 20), [
   body('title').trim().isLength({ min: 1, max: 200 }).withMessage('标题长度应在1-200字符之间'),
   body('content').trim().isLength({ min: 1 }).withMessage('内容不能为空'),
   body('tag').optional().trim().isLength({ max: 50 }).withMessage('标签长度不能超过50字符')
@@ -504,7 +911,7 @@ app.post('/api/posts', authMiddleware, upload.array('files', 20), [
     const cdnUrl = await uploadToCloudinary(f.path, resourceType);
     mediaList.push({
       type: resourceType,
-      url: cdnUrl || `/uploads/${f.filename}`,
+      url: cdnUrl || `/${f.destination}/${f.filename}`,
       name: f.originalname
     });
   }
@@ -524,8 +931,8 @@ app.post('/api/posts', authMiddleware, upload.array('files', 20), [
   res.status(201).json({ ...post, media: JSON.stringify(media) });
 });
 
-// PUT /api/posts/:id（需要认证）
-app.put('/api/posts/:id', authMiddleware, upload.array('files', 20), [
+// PUT /api/posts/:id（仅管理员）
+app.put('/api/posts/:id', adminMiddleware, upload.array('files', 20), [
   body('title').optional().trim().isLength({ min: 1, max: 200 }).withMessage('标题长度应在1-200字符之间'),
   body('content').optional().trim().isLength({ min: 1 }).withMessage('内容不能为空'),
   body('tag').optional().trim().isLength({ max: 50 }).withMessage('标签长度不能超过50字符')
@@ -549,7 +956,7 @@ app.put('/api/posts/:id', authMiddleware, upload.array('files', 20), [
     const cdnUrl = await uploadToCloudinary(f.path, resourceType);
     newMedia.push({
       type: resourceType,
-      url: cdnUrl || `/uploads/${f.filename}`,
+      url: cdnUrl || `/${f.destination}/${f.filename}`,
       name: f.originalname
     });
   }
@@ -576,8 +983,8 @@ app.put('/api/posts/:id', authMiddleware, upload.array('files', 20), [
   res.json({ ...updated, media: JSON.stringify(media) });
 });
 
-// DELETE /api/posts/:id（需要认证 - 软删除）
-app.delete('/api/posts/:id', authMiddleware, (req, res) => {
+// DELETE /api/posts/:id（仅管理员 - 软删除）
+app.delete('/api/posts/:id', adminMiddleware, (req, res) => {
   const id = Number(req.params.id);
   const post = stmts.getPostById.get(id);
   if (!post) return res.status(404).json({ error: '文章不存在' });
@@ -732,244 +1139,181 @@ app.get('/api/search/suggest', (req, res) => {
   res.json(suggestions);
 });
 
-// POST /api/subscribe
-app.post('/api/subscribe', [
-  body('email').isEmail().normalizeEmail().withMessage('请输入有效的邮箱地址')
-], async (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ error: errors.array()[0].msg });
-  }
-
-  const email = req.body.email.toLowerCase();
-  const existing = stmts.getSubscriberByEmail.get(email);
-  const pending = stmts.getPendingByEmail.get(email);
-
-  if (existing) {
-    return res.status(400).json({ error: '该邮箱已订阅' });
-  }
-  if (pending) {
-    return res.status(200).json({ message: '已发送确认邮件，请查收您的邮箱（可能在垃圾邮箱）' });
-  }
-
-  const token = Buffer.from(`${email}:${Date.now()}:${Math.random()}`).toString('base64');
-  const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
-
-  stmts.insertPending.run({ email, token, expires_at: expiresAt, requested_at: new Date().toISOString() });
-
-  try {
-    const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-    const confirmationUrl = `${baseUrl}/api/confirm?email=${encodeURIComponent(email)}&token=${encodeURIComponent(token)}`;
-    const unsubscribeUrl = `${baseUrl}/unsubscribe?email=${encodeURIComponent(email)}`;
-
-    const mailOptions = {
-      from: `"静思日记" <${process.env.EMAIL_USER}>`,
-      to: email,
-      subject: '请确认订阅静思日记',
-      html: emailTemplate.confirmSubscription(confirmationUrl, unsubscribeUrl)
-    };
-
-    await transporter.sendMail(mailOptions);
-    logger.info(`订阅确认邮件发送成功: ${email}`);
-    res.json({ message: '已发送确认邮件，请查收（可能在垃圾邮箱）' });
-  } catch (error) {
-    logger.error(`订阅发送失败: ${error.message}`, error);
-    console.error('订阅发送失败: ', error);
-    stmts.deletePendingByEmail.run(email);
-    res.status(500).json({ error: '订阅请求失败，请稍后再试', detail: error.message });
-  }
+// ── 图片 Gallery API ─────────────────────────────
+// GET /api/gallery
+app.get('/api/gallery', (req, res) => {
+  const { page = 1, limit = 20 } = req.query;
+  const pageNum = Math.max(1, Number(page));
+  const limitNum = Math.max(1, Math.min(100, Number(limit)));
+  const offset = (pageNum - 1) * limitNum;
+  const total = stmts.countGallery.get().total;
+  const items = stmts.getGalleryPaged.all(limitNum, offset).map((item) => ({
+    ...item,
+    url: toClientMediaUrl(item.url)
+  }));
+  res.json({ items, total, page: pageNum, pages: Math.ceil(total / limitNum) });
 });
 
-// GET /api/confirm
-app.get('/api/confirm', (req, res) => {
-  const { email, token } = req.query;
-  if (!email || !token) {
-    return res.status(400).json({ error: '缺少参数' });
+// POST /api/gallery（仅管理员）
+app.post('/api/gallery', adminMiddleware, upload.array('files', 20), async (req, res) => {
+  if (!req.files || !req.files.length) {
+    return res.status(400).json({ error: '请上传至少一张图片' });
   }
-
-  const pending = stmts.getPendingByEmail.get(email);
-  if (!pending) {
-    return res.status(404).json({ error: '订阅请求不存在或已过期' });
-  }
-  if (pending.token !== token || Date.now() > pending.expires_at) {
-    stmts.deletePendingByEmail.run(email);
-    return res.status(400).json({ error: '确认链接无效或已过期，请重新订阅' });
-  }
-
-  if (!stmts.getSubscriberByEmail.get(email)) {
-    const unsubToken = crypto.randomBytes(32).toString('hex');
-    stmts.insertSubscriber.run({
-      email,
-      confirmed: 1,
-      subscribed_at: new Date().toISOString(),
-      confirmed_at: new Date().toISOString(),
-      unsubscribe_token: unsubToken
+  const now = new Date().toISOString();
+  const results = [];
+  for (const f of req.files) {
+    if (!isImageFile(f)) continue;
+    const url = `/${f.destination}/${f.filename}`;
+    const safeName = fixOriginalName(f);
+    const info = stmts.insertGallery.run({
+      url, name: safeName, description: req.body.description || '',
+      uploaded_by: req.user.userId, created_at: now
     });
+    results.push({ id: Number(info.lastInsertRowid), url, name: safeName });
   }
-  stmts.deletePendingByEmail.run(email);
-
-  logger.info(`订阅确认成功: ${email}`);
-  return res.send(`订阅成功！${email} 已加入我们的静思日记更新列表。`);
+  if (!results.length) {
+    return res.status(400).json({ error: '未检测到可用图片，请上传 jpg/png/webp/gif/avif 格式' });
+  }
+  res.status(201).json({ items: results, count: results.length });
 });
 
-// POST /api/newsletter（需要认证 - 异步队列）
-app.post('/api/newsletter', authMiddleware, [
-  body('subject').trim().isLength({ min: 1 }).withMessage('主题不能为空'),
-  body('content').trim().isLength({ min: 1 }).withMessage('内容不能为空')
-], (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ error: errors.array()[0].msg });
-  }
-
-  // 频率限制：每天最多 1 次群发
-  if (!emailQueue.canSendBulkToday('newsletter')) {
-    return res.status(429).json({ error: '今日已群发过邮件，每天最多 1 次群发' });
-  }
-
-  const { subject, content } = req.body;
-  const subscribers = stmts.getSubscribers.all();
-  if (!subscribers.length) {
-    return res.status(400).json({ error: '目前没有订阅用户' });
-  }
-
-  const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-  const jobs = subscribers.map(sub => {
-    const unsubUrl = `${baseUrl}/unsubscribe?token=${sub.unsubscribe_token}`;
-    return {
-      to: sub.email,
-      subject,
-      html: emailTemplate.newsletter(subject, content, unsubUrl),
-    };
-  });
-
-  const batchId = emailQueue.createBatch(jobs, 'newsletter');
-  logger.info(`Newsletter 群发任务已创建: ${batchId}, 共 ${subscribers.length} 封`);
-  res.json({
-    message: `群发任务已提交，共 ${subscribers.length} 封邮件正在后台发送`,
-    batchId,
-    total: subscribers.length
-  });
+// DELETE /api/gallery/:id（仅管理员）
+app.delete('/api/gallery/:id', adminMiddleware, (req, res) => {
+  const id = Number(req.params.id);
+  const item = stmts.getGalleryById.get(id);
+  if (!item) return res.status(404).json({ error: '图片不存在' });
+  stmts.deleteGallery.run(id);
+  res.json({ message: '已删除' });
 });
 
-// POST /api/send-updates（需要认证 - 异步队列）
-app.post('/api/send-updates', authMiddleware, [
-  body('id').isInt({ min: 1 }).withMessage('文章id必须是正整数')
-], (req, res) => {
-  const errors = validationResult(req);
-  if (!errors.isEmpty()) {
-    return res.status(400).json({ error: errors.array()[0].msg });
-  }
-
-  // 频率限制：每天最多 1 次群发
-  if (!emailQueue.canSendBulkToday('send-updates')) {
-    return res.status(429).json({ error: '今日已推送过文章，每天最多 1 次群发' });
-  }
-
-  const postId = Number(req.body.id);
-  const post = stmts.getPostById.get(postId);
-  if (!post) {
-    return res.status(404).json({ error: '文章未找到' });
-  }
-
-  const subscribers = stmts.getSubscribers.all();
-  if (!subscribers.length) {
-    return res.status(400).json({ error: '暂无订阅者' });
-  }
-
-  const baseUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-  const postUrl = `${baseUrl}/post/${post.id}`;
-  const subject = `静思日记：新文章《${post.title}》发布`;
-
-  const jobs = subscribers.map(sub => {
-    const unsubUrl = `${baseUrl}/unsubscribe?token=${sub.unsubscribe_token}`;
-    return {
-      to: sub.email,
-      subject,
-      html: emailTemplate.newPostNotification(post, postUrl, unsubUrl),
-    };
-  });
-
-  const batchId = emailQueue.createBatch(jobs, 'send-updates');
-  logger.info(`文章推送任务已创建: ${batchId}, 文章 ${post.id}, 共 ${subscribers.length} 封`);
-  res.json({
-    message: `推送任务已提交，共 ${subscribers.length} 封邮件正在后台发送`,
-    batchId,
-    total: subscribers.length
-  });
+// ── 视频 Videos API ──────────────────────────────
+// GET /api/videos
+app.get('/api/videos', (req, res) => {
+  const { page = 1, limit = 12 } = req.query;
+  const pageNum = Math.max(1, Number(page));
+  const limitNum = Math.max(1, Math.min(100, Number(limit)));
+  const offset = (pageNum - 1) * limitNum;
+  const total = stmts.countVideos.get().total;
+  const items = stmts.getVideosPaged.all(limitNum, offset).map((item) => ({
+    ...item,
+    url: toClientMediaUrl(item.url),
+    cover: toClientMediaUrl(item.cover)
+  }));
+  res.json({ items, total, page: pageNum, pages: Math.ceil(total / limitNum) });
 });
 
-// GET /api/subscribers（需要认证）
-app.get('/api/subscribers', authMiddleware, (req, res) => {
-  const subscribers = stmts.getAllSubscribers.all();
-  const pending = stmts.getAllPending.all();
-  res.json({ total: subscribers.length, pending: pending.length, subscribers });
-});
-
-// GET /api/send-status — 邮件发送状态追踪
-app.get('/api/send-status', (req, res) => {
-  const { batchId } = req.query;
-
-  if (batchId) {
-    const status = emailQueue.getBatchStatus(batchId);
-    if (!status) return res.status(404).json({ error: '未找到该批次' });
-    return res.json(status);
+// POST /api/videos（仅管理员）
+app.post('/api/videos', adminMiddleware, upload.fields([
+  { name: 'video', maxCount: 1 },
+  { name: 'cover', maxCount: 1 }
+]), async (req, res) => {
+  const videoFile = req.files?.video?.[0];
+  if (!videoFile) return res.status(400).json({ error: '请上传视频文件' });
+  if (!isVideoFile(videoFile)) {
+    return res.status(400).json({ error: '视频格式不支持，请上传 mp4/webm/mov 等常见格式' });
   }
+  const now = new Date().toISOString();
 
-  // 无 batchId 时返回最近 10 个批次
-  const recent = emailQueue.getRecentBatches(10);
-  res.json({ batches: recent });
-});
+  const webVideoPath = await transcodeVideoForWeb(videoFile.path);
 
-// POST /api/unsubscribe — 支持 token 或 email 退订
-app.post('/api/unsubscribe', (req, res) => {
-  const { email, token } = req.body;
-
-  // 优先通过 token 退订（安全）
-  if (token) {
-    const sub = stmts.getSubscriberByToken.get(token);
-    if (sub) {
-      stmts.deletePendingByEmail.run(sub.email);
-      stmts.deleteSubscriberByToken.run(token);
-      logger.info(`退订成功 (token): ${sub.email}`);
-      return res.json({ message: '退订成功，您将不再收到邮件。' });
+  // 封面：优先用户上传，否则自动生成缩略图
+  let cover = '';
+  const coverFile = req.files?.cover?.[0];
+  if (coverFile) {
+    if (!isImageFile(coverFile)) {
+      return res.status(400).json({ error: '视频封面格式不支持，请上传 jpg/png/webp 图片' });
     }
-    return res.status(404).json({ error: '退订链接无效或已过期' });
-  }
-
-  // 兼容旧的 email 方式
-  if (email) {
-    stmts.deletePendingByEmail.run(email);
-    const result = stmts.deleteSubscriberByEmail.run(email);
-    if (result.changes > 0) {
-      logger.info(`退订成功: ${email}`);
-      return res.json({ message: '退订成功，您将不再收到邮件。' });
+    cover = `/${coverFile.destination}/${coverFile.filename}`;
+  } else {
+    const thumbPath = await generateVideoThumbnail(webVideoPath);
+    if (thumbPath) {
+      // 缩略图生成在 videos/ 目录，移动到 covers/
+      const thumbName = path.basename(thumbPath);
+      const coverDest = path.join('uploads', 'covers', thumbName);
+      fs.renameSync(thumbPath, coverDest);
+      cover = `/uploads/covers/${thumbName}`;
     }
-    return res.status(404).json({ error: '未找到该邮箱的订阅记录' });
   }
 
-  return res.status(400).json({ error: '请提供退订 token 或邮箱地址' });
+  const url = `/uploads/videos/${path.basename(webVideoPath)}`;
+
+  const safeVideoName = req.body.name || fixOriginalName(videoFile);
+  const info = stmts.insertVideo.run({
+    url, name: safeVideoName,
+    description: req.body.description || '', cover,
+    uploaded_by: req.user.userId, created_at: now
+  });
+  res.status(201).json({ id: Number(info.lastInsertRowid), url, cover, name: safeVideoName });
 });
 
-// GET /api/unsubscribe — 通过 token 直接退订（点击链接）
-app.get('/api/unsubscribe', (req, res) => {
-  const { token } = req.query;
-  if (!token) {
-    return res.redirect('/unsubscribe');
-  }
-
-  const sub = stmts.getSubscriberByToken.get(token);
-  if (sub) {
-    stmts.deletePendingByEmail.run(sub.email);
-    stmts.deleteSubscriberByToken.run(token);
-    logger.info(`退订成功 (GET token): ${sub.email}`);
-    return res.send(`退订成功！${sub.email} 已从静思日记的订阅列表中移除。`);
-  }
-  return res.status(404).send('退订链接无效或已过期。');
+// DELETE /api/videos/:id（仅管理员）
+app.delete('/api/videos/:id', adminMiddleware, (req, res) => {
+  const id = Number(req.params.id);
+  const item = stmts.getVideoById.get(id);
+  if (!item) return res.status(404).json({ error: '视频不存在' });
+  stmts.deleteVideo.run(id);
+  res.json({ message: '已删除' });
 });
 
-// POST /api/backup（需要认证）
-app.post('/api/backup', authMiddleware, (req, res) => {
+// ── 音乐 Music API ──────────────────────────────
+// GET /api/music
+app.get('/api/music', (req, res) => {
+  const { page = 1, limit = 20 } = req.query;
+  const pageNum = Math.max(1, Number(page));
+  const limitNum = Math.max(1, Math.min(100, Number(limit)));
+  const offset = (pageNum - 1) * limitNum;
+  const total = stmts.countMusic.get().total;
+  const items = stmts.getMusicPaged.all(limitNum, offset).map((item) => ({
+    ...item,
+    url: toClientMediaUrl(item.url),
+    cover: toClientMediaUrl(item.cover)
+  }));
+  res.json({ items, total, page: pageNum, pages: Math.ceil(total / limitNum) });
+});
+
+// POST /api/music（仅管理员）
+app.post('/api/music', adminMiddleware, upload.fields([
+  { name: 'audio', maxCount: 1 },
+  { name: 'cover', maxCount: 1 }
+]), async (req, res) => {
+  const audioFile = req.files?.audio?.[0];
+  if (!audioFile) return res.status(400).json({ error: '请上传音频文件' });
+  if (!isAudioFile(audioFile)) {
+    return res.status(400).json({ error: '音频格式不支持，请上传 mp3/wav/flac/m4a/ogg 等常见格式' });
+  }
+  const now = new Date().toISOString();
+
+  const url = `/${audioFile.destination}/${audioFile.filename}`;
+
+  let cover = '';
+  const coverFile = req.files?.cover?.[0];
+  if (coverFile) {
+    if (!isImageFile(coverFile)) {
+      return res.status(400).json({ error: '音乐封面格式不支持，请上传 jpg/png/webp 图片' });
+    }
+    cover = `/${coverFile.destination}/${coverFile.filename}`;
+  }
+
+  const safeMusicName = req.body.name || fixOriginalName(audioFile);
+  const info = stmts.insertMusic.run({
+    url, name: safeMusicName,
+    artist: req.body.artist || '', cover,
+    uploaded_by: req.user.userId, created_at: now
+  });
+  res.status(201).json({ id: Number(info.lastInsertRowid), url, cover, name: safeMusicName });
+});
+
+// DELETE /api/music/:id（仅管理员）
+app.delete('/api/music/:id', adminMiddleware, (req, res) => {
+  const id = Number(req.params.id);
+  const item = stmts.getMusicById.get(id);
+  if (!item) return res.status(404).json({ error: '音乐不存在' });
+  stmts.deleteMusic.run(id);
+  res.json({ message: '已删除' });
+});
+
+// POST /api/backup（仅管理员）
+app.post('/api/backup', adminMiddleware, (req, res) => {
   try {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const backupPath = `backups/backup-${timestamp}.db`;
@@ -987,8 +1331,8 @@ app.post('/api/backup', authMiddleware, (req, res) => {
   }
 });
 
-// POST /api/restore（需要认证）
-app.post('/api/restore', authMiddleware, (req, res) => {
+// POST /api/restore（仅管理员）
+app.post('/api/restore', adminMiddleware, (req, res) => {
   const { backupPath } = req.body;
   if (!backupPath || !fs.existsSync(backupPath)) {
     return res.status(400).json({ error: '备份文件不存在' });
@@ -1003,7 +1347,7 @@ app.post('/api/restore', authMiddleware, (req, res) => {
     const Database = require('better-sqlite3');
     const backupDb = new Database(resolved, { readonly: true });
     // 将备份数据恢复到主库
-    const tables = ['posts', 'media', 'subscribers', 'pending_subscribers', 'send_failures', 'app_state'];
+    const tables = ['posts', 'media', 'users', 'verify_codes', 'subscribers', 'pending_subscribers', 'send_failures', 'app_state'];
     const restoreTx = db.transaction(() => {
       for (const table of tables) {
         db.exec(`DELETE FROM ${table}`);
@@ -1088,9 +1432,13 @@ app.get('/sitemap.xml', (req, res) => {
 app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 app.get('/posts', (req, res) => res.sendFile(path.join(__dirname, 'public', 'posts.html')));
 app.get('/about', (req, res) => res.sendFile(path.join(__dirname, 'public', 'about.html')));
-app.get('/subscribe', (req, res) => res.sendFile(path.join(__dirname, 'public', 'subscribe.html')));
-app.get('/unsubscribe', (req, res) => res.sendFile(path.join(__dirname, 'public', 'unsubscribe.html')));
+
 app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
+app.get('/register', (req, res) => res.sendFile(path.join(__dirname, 'public', 'register.html')));
+app.get('/gallery', (req, res) => res.sendFile(path.join(__dirname, 'public', 'gallery.html')));
+app.get('/videos', (req, res) => res.sendFile(path.join(__dirname, 'public', 'videos.html')));
+app.get('/music', (req, res) => res.sendFile(path.join(__dirname, 'public', 'music.html')));
+app.get('/profile', (req, res) => res.sendFile(path.join(__dirname, 'public', 'profile.html')));
 app.get('/post/:id', (req, res) => {
   const baseUrl = process.env.FRONTEND_URL || `http://localhost:${PORT}`;
   const postId = Number(req.params.id);
@@ -1111,7 +1459,97 @@ app.get('/post/:id', (req, res) => {
   }
   res.type('html').send(html);
 });
+
+// Cloudinary 媒体代理：解决浏览器侧访问受限导致的历史媒体无法加载
+async function fetchCloudinaryWithRetry(url, maxAttempts = 3) {
+  let lastErr = null;
+  let lastStatus = null;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+
+    try {
+      const upstream = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'Accept': '*/*',
+          'User-Agent': 'JingsiDiaryMediaProxy/1.0'
+        }
+      });
+
+      if (upstream.ok && upstream.body) {
+        return upstream;
+      }
+
+      lastStatus = upstream.status;
+      // 消耗响应体，避免连接占用
+      try { await upstream.arrayBuffer(); } catch {}
+    } catch (err) {
+      lastErr = err;
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (attempt < maxAttempts) {
+      await new Promise((r) => setTimeout(r, 300 * attempt));
+    }
+  }
+
+  const statusInfo = lastStatus ? `status=${lastStatus}` : '';
+  const errInfo = lastErr?.message ? `error=${lastErr.message}` : '';
+  throw new Error([statusInfo, errInfo].filter(Boolean).join(' ').trim() || 'unknown');
+}
+
+app.get('/api/media-proxy', async (req, res) => {
+  const rawUrl = String(req.query.u || '');
+  if (!rawUrl) return res.status(400).json({ error: '缺少媒体地址' });
+
+  let target;
+  try {
+    target = new URL(rawUrl);
+  } catch {
+    return res.status(400).json({ error: '媒体地址无效' });
+  }
+
+  if (target.protocol !== 'https:' || target.hostname !== 'res.cloudinary.com') {
+    return res.status(403).json({ error: '仅允许代理 Cloudinary 资源' });
+  }
+
+  try {
+    const upstream = await fetchCloudinaryWithRetry(target.toString(), 3);
+
+    const contentType = upstream.headers.get('content-type');
+    const contentLength = upstream.headers.get('content-length');
+    if (contentType) res.setHeader('Content-Type', contentType);
+    if (contentLength) res.setHeader('Content-Length', contentLength);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+
+    Readable.fromWeb(upstream.body).pipe(res);
+  } catch (err) {
+    logger.error(`媒体代理失败: ${target.pathname} ${err.message}`);
+    return res.status(502).json({ error: '媒体代理失败' });
+  }
+});
+
 app.get('*', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+
+// 统一错误处理（放在路由之后，确保 Multer/业务异常能被捕获并返回 JSON）
+app.use((err, req, res, next) => {
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({ error: '文件大小超过限制（单个文件最大 100MB）' });
+    }
+    return res.status(400).json({ error: `上传错误: ${err.message}` });
+  }
+  if (err.message && err.message.includes('不允许的文件类型')) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  Sentry.captureException(err);
+  logger.error(`Error: ${err.message}, Stack: ${err.stack}`);
+  return res.status(500).json({ error: '服务器内部错误' });
+});
 
 // ── 定时备份（每天凌晨 3 点，保留最近 7 天）──────────
 const BACKUP_DIR = path.join(__dirname, 'backups');

@@ -5,7 +5,7 @@
      HTML     → NetworkFirst (保证最新，离线回退缓存)
      API      → NetworkFirst (保证最新，离线回退缓存)
    ═══════════════════════════════════════ */
-var CACHE = 'jingsi-v9';
+var CACHE = 'jingsi-v16';
 
 var PRECACHE = [
   '/css/style.css',
@@ -13,15 +13,20 @@ var PRECACHE = [
   '/css/posts.css',
   '/css/post.css',
   '/css/about.css',
-  '/css/subscribe.css',
   '/css/login.css',
+  '/css/gallery.css',
+  '/css/videos.css',
+  '/css/music.css',
+  '/css/profile.css',
   '/js/app.js',
   '/js/home.js',
   '/js/posts.js',
   '/js/post.js',
-  '/js/subscribe.js',
-  '/js/unsubscribe.js',
   '/js/login.js',
+  '/js/gallery.js',
+  '/js/videos.js',
+  '/js/music.js',
+  '/js/profile.js',
   '/js/marked.min.js',
   '/js/purify.min.js'
 ];

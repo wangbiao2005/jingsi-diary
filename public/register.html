@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="注册静思日记账号">
+<title>注册 - 静思日记</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/login.css">
+</head>
+<body>
+<a href="#main-content" class="skip-link">跳到内容</a>
+<div id="bg-layer"></div>
+<div class="site-overlay"></div>
+
+<nav id="nav" role="navigation" aria-label="主导航">
+  <a href="/" class="nav-logo">静<span>思</span>日记</a>
+  <ul class="nav-menu">
+    <li><a href="/">首页</a></li>
+    <li><a href="/posts">日记</a></li>
+    <li><a href="/gallery">图片</a></li>
+    <li><a href="/videos">视频</a></li>
+    <li><a href="/music">音乐</a></li>
+    <li><a href="/profile">我的</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="theme-btn" aria-label="切换主题"></button>
+    <button class="hamburger" id="hamburger" aria-label="打开菜单"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<div class="mobile-drawer" id="mobile-drawer">
+  <a href="/">首页</a>
+  <a href="/posts">日记</a>
+  <a href="/gallery">图片</a>
+  <a href="/videos">视频</a>
+  <a href="/music">音乐</a>
+  <a href="/profile">我的</a>
+</div>
+
+<div class="login-page" id="main-content" role="main">
+  <div class="login-card">
+
+    <!-- 左面板：角色舞台 -->
+    <div class="split-left">
+      <div class="stage state-idle" id="stage">
+        <!-- Orange Blob -->
+        <div class="character char-orange" data-char="orange">
+          <div class="body">
+            <div class="eye left"><div class="pupil" data-pupil></div></div>
+            <div class="eye right"><div class="pupil" data-pupil></div></div>
+            <div class="hand left-hand"></div>
+            <div class="hand right-hand"></div>
+            <div class="mouth"></div>
+            <div class="peek-fingers">
+              <div class="finger-gap"><div class="peek-eye"><div class="mini-pupil"></div></div></div>
+              <div class="finger-gap"><div class="peek-eye"><div class="mini-pupil"></div></div></div>
+            </div>
+          </div>
+        </div>
+        <!-- Purple Tall -->
+        <div class="character char-purple" data-char="purple">
+          <div class="body">
+            <div class="eye left"><div class="pupil" data-pupil></div></div>
+            <div class="eye right"><div class="pupil" data-pupil></div></div>
+            <div class="mouth"></div>
+          </div>
+        </div>
+        <!-- Dark Gray Cylinder -->
+        <div class="character char-gray" data-char="gray">
+          <div class="body">
+            <div class="eye"><div class="pupil" data-pupil></div></div>
+            <div class="mouth"></div>
+          </div>
+        </div>
+        <!-- Yellow Cylinder -->
+        <div class="character char-yellow" data-char="yellow">
+          <div class="body">
+            <div class="eye left"><div class="pupil" data-pupil></div></div>
+            <div class="eye right"><div class="pupil" data-pupil></div></div>
+            <div class="mouth"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右面板：注册表单 -->
+    <div class="split-right">
+      <div class="register-form-wrap">
+        <h1>创建账号</h1>
+        <p class="subtitle">填写以下信息注册</p>
+
+        <form id="registerForm" onsubmit="return false;" novalidate>
+          <div class="form-group">
+            <label for="reg-email">邮箱</label>
+            <div class="input-wrap">
+              <input class="form-input" id="reg-email" type="email" placeholder="name@example.com" autocomplete="email">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reg-code">验证码</label>
+            <div class="code-row">
+              <input class="form-input" id="reg-code" type="text" placeholder="6 位验证码" maxlength="6" autocomplete="one-time-code" inputmode="numeric">
+              <button type="button" class="btn-send-code" id="btn-send-code">发送验证码</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reg-password">密码</label>
+            <div class="input-wrap">
+              <input class="form-input" id="reg-password" type="password" placeholder="至少 6 位" autocomplete="new-password">
+              <button type="button" class="password-toggle" id="togglePwd" aria-label="显示密码">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reg-password2">确认密码</label>
+            <div class="input-wrap">
+              <input class="form-input" id="reg-password2" type="password" placeholder="再次输入密码" autocomplete="new-password">
+            </div>
+          </div>
+
+          <p class="register-error" id="register-error"></p>
+
+          <button type="submit" class="btn-register" id="register-submit">注册</button>
+        </form>
+
+        <p class="signin-link">已有账号？ <a href="/login">登录</a></p>
+        <p class="back-link"><a href="/">← 返回首页</a></p>
+      </div>
+    </div>
+
+  </div><!-- /.login-card -->
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+<script src="/js/app.js"></script>
+<script src="/js/register.js"></script>
+</body>
+</html>

@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="静思日记 · 图片集 — 用影像记录生活中的光影片刻">
+  <title>图片 - 静思日记</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/gallery.css">
+</head>
+<body>
+<a href="#main-content" class="skip-link">跳到内容</a>
+<div id="bg-layer"></div>
+<div class="site-overlay"></div>
+
+<nav id="nav" role="navigation" aria-label="主导航">
+  <a href="/" class="nav-logo">静<span>思</span>日记</a>
+  <ul class="nav-menu">
+    <li><a href="/">首页</a></li>
+    <li><a href="/posts">日记</a></li>
+    <li><a href="/gallery">图片</a></li>
+    <li><a href="/videos">视频</a></li>
+    <li><a href="/music">音乐</a></li>
+    <li><a href="/profile">我的</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="theme-btn" aria-label="切换主题"></button>
+    <button class="hamburger" id="hamburger" aria-label="打开菜单"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<div class="mobile-drawer" id="mobile-drawer">
+  <a href="/">首页</a>
+  <a href="/posts">日记</a>
+  <a href="/gallery">图片</a>
+  <a href="/videos">视频</a>
+  <a href="/music">音乐</a>
+  <a href="/profile">我的</a>
+</div>
+
+<div class="page-wrap" role="main" id="main-content">
+  <h1 class="page-title fade-in">图片集</h1>
+  <p class="page-subtitle fade-in">光影片刻，定格生活中那些值得珍藏的瞬间。</p>
+
+  <div class="gallery-grid" id="gallery-grid"></div>
+
+  <div class="gallery-empty" id="gallery-empty" style="display:none">
+    <div class="gallery-empty-icon">🖼️</div>
+    <p>还没有图片，敬请期待。</p>
+  </div>
+
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<!-- FAB 上传按钮 -->
+<button class="fab" id="fab-btn" aria-label="上传图片">
+  <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+</button>
+
+<!-- 上传弹窗 -->
+<div class="upload-modal-overlay" id="upload-overlay" style="display:none">
+  <div class="upload-modal">
+    <button class="upload-modal-close" id="upload-close" aria-label="关闭">×</button>
+    <h3>上传图片</h3>
+    <div class="file-row">
+      <label class="file-label" for="gallery-file-input">📷 选择图片</label>
+      <input type="file" id="gallery-file-input" accept="image/*" multiple>
+      <span class="file-name" id="file-name-display"></span>
+    </div>
+    <p style="font-size:0.75rem;color:var(--text-muted);margin:0 0 0.4rem">支持多选，可一次上传多张</p>
+    <div class="upload-progress-wrap" id="upload-progress-wrap" style="display:none">
+      <div class="upload-progress-bar"><div class="upload-progress-fill" id="upload-progress-fill"></div></div>
+      <span class="upload-progress-text" id="upload-progress-text">0%</span>
+    </div>
+    <div class="form-actions">
+      <button class="submit-btn" id="upload-btn">上传</button>
+      <span class="upload-status" id="upload-status"></span>
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" role="dialog" aria-label="图片预览">
+  <button class="lightbox-close" id="lightbox-close" aria-label="关闭">×</button>
+  <button class="lightbox-nav lightbox-prev" id="lightbox-prev" aria-label="上一张">‹</button>
+  <img id="lightbox-img" src="" alt="预览图片">
+  <button class="lightbox-nav lightbox-next" id="lightbox-next" aria-label="下一张">›</button>
+</div>
+
+<footer>
+  <div class="footer-logo">静思日记</div>
+  <div class="footer-copy">© 2026 林晓雨 · 用文字丈量世界</div>
+</footer>
+
+<div class="toast-container" id="toast-container"></div>
+<script src="/js/app.js"></script>
+<script src="/js/gallery.js"></script>
+</body>
+</html>

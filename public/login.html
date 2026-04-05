@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="登录静思日记管理后台">
+<meta name="description" content="登录静思日记">
 <title>登录 - 静思日记</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,9 +21,10 @@
   <ul class="nav-menu">
     <li><a href="/">首页</a></li>
     <li><a href="/posts">日记</a></li>
-    <li><a href="/about">关于我</a></li>
-    <li><a href="/subscribe">订阅</a></li>
-    <li><a href="/unsubscribe">退订</a></li>
+    <li><a href="/gallery">图片</a></li>
+    <li><a href="/videos">视频</a></li>
+    <li><a href="/music">音乐</a></li>
+    <li><a href="/profile">我的</a></li>
   </ul>
   <div class="nav-right">
     <button class="theme-btn" id="theme-btn" aria-label="切换主题"></button>
@@ -33,32 +34,136 @@
 <div class="mobile-drawer" id="mobile-drawer">
   <a href="/">首页</a>
   <a href="/posts">日记</a>
-  <a href="/about">关于我</a>
-  <a href="/subscribe">订阅</a>
-  <a href="/unsubscribe">退订</a>
+  <a href="/gallery">图片</a>
+  <a href="/videos">视频</a>
+  <a href="/music">音乐</a>
+  <a href="/profile">我的</a>
 </div>
 
-<div class="login-page" role="main">
+<div class="login-page" id="main-content" role="main">
   <div class="login-card">
-    <div class="login-icon"></div>
-    <h1>管理员登录</h1>
-    <p class="lead">登录以发布和管理文章</p>
 
-    <div class="login-form">
-      <div class="form-row">
-        <label class="form-label">用户名</label>
-        <input class="form-input" id="login-username" type="text" placeholder="请输入用户名" autocomplete="username">
+    <!-- 左面板：角色舞台 -->
+    <div class="split-left">
+      <div class="stage state-idle" id="stage">
+        <!-- Orange Blob -->
+        <div class="character char-orange" data-char="orange">
+          <div class="body">
+            <div class="eye left"><div class="pupil" data-pupil></div></div>
+            <div class="eye right"><div class="pupil" data-pupil></div></div>
+            <div class="hand left-hand"></div>
+            <div class="hand right-hand"></div>
+            <div class="mouth"></div>
+            <div class="peek-fingers">
+              <div class="finger-gap"><div class="peek-eye"><div class="mini-pupil"></div></div></div>
+              <div class="finger-gap"><div class="peek-eye"><div class="mini-pupil"></div></div></div>
+            </div>
+          </div>
+        </div>
+        <!-- Purple Tall -->
+        <div class="character char-purple" data-char="purple">
+          <div class="body">
+            <div class="eye left"><div class="pupil" data-pupil></div></div>
+            <div class="eye right"><div class="pupil" data-pupil></div></div>
+            <div class="mouth"></div>
+          </div>
+        </div>
+        <!-- Dark Gray Cylinder -->
+        <div class="character char-gray" data-char="gray">
+          <div class="body">
+            <div class="eye"><div class="pupil" data-pupil></div></div>
+            <div class="mouth"></div>
+          </div>
+        </div>
+        <!-- Yellow Cylinder -->
+        <div class="character char-yellow" data-char="yellow">
+          <div class="body">
+            <div class="eye left"><div class="pupil" data-pupil></div></div>
+            <div class="eye right"><div class="pupil" data-pupil></div></div>
+            <div class="mouth"></div>
+          </div>
+        </div>
       </div>
-      <div class="form-row">
-        <label class="form-label">密码</label>
-        <input class="form-input" id="login-password" type="password" placeholder="请输入密码" autocomplete="current-password">
-      </div>
-      <p class="login-error" id="login-error"></p>
-      <button class="login-submit" id="login-submit">登录</button>
     </div>
 
-    <p class="login-footer"><a href="/">← 返回首页</a></p>
-  </div>
+    <!-- 右面板：登录表单 -->
+    <div class="split-right">
+      <div class="login-form-wrap">
+        <h1>欢迎回来！</h1>
+        <p class="subtitle">请输入您的账号信息</p>
+
+        <form id="loginForm" onsubmit="return false;" novalidate>
+          <div class="form-group">
+            <label for="login-email">邮箱 / 管理员账号</label>
+            <div class="input-wrap">
+              <input class="form-input" id="login-email" type="text" placeholder="name@example.com" autocomplete="email">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="login-password">密码</label>
+            <div class="input-wrap">
+              <input class="form-input" id="login-password" type="password" placeholder="••••••••" autocomplete="current-password">
+              <button type="button" class="password-toggle" id="togglePwd" aria-label="显示密码">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <p class="login-error" id="login-error"></p>
+
+          <button type="submit" class="btn-login" id="login-submit">登录</button>
+        </form>
+
+        <p class="signup-link">没有账号？ <a href="/register">注册</a></p>
+        <p class="forgot-link"><a href="#" id="show-reset">忘记密码？</a></p>
+        <p class="back-link"><a href="/">← 返回首页</a></p>
+      </div>
+
+      <!-- 找回密码表单 -->
+      <div class="reset-form-wrap" id="reset-form-wrap" style="display:none">
+        <h1>找回密码</h1>
+        <p class="subtitle">通过邮箱验证码重置密码</p>
+
+        <form id="resetForm" onsubmit="return false;" novalidate>
+          <div class="form-group">
+            <label for="reset-email">邮箱</label>
+            <div class="input-wrap">
+              <input class="form-input" id="reset-email" type="email" placeholder="name@example.com" autocomplete="email">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reset-code">验证码</label>
+            <div class="code-row">
+              <input class="form-input" id="reset-code" type="text" placeholder="6 位验证码" maxlength="6" autocomplete="one-time-code">
+              <button type="button" class="btn-send-code" id="reset-send-code">发送验证码</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reset-password">新密码</label>
+            <div class="input-wrap">
+              <input class="form-input" id="reset-password" type="password" placeholder="至少 6 位" autocomplete="new-password">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="reset-confirm">确认新密码</label>
+            <div class="input-wrap">
+              <input class="form-input" id="reset-confirm" type="password" placeholder="再次输入新密码" autocomplete="new-password">
+            </div>
+          </div>
+
+          <p class="login-error" id="reset-error"></p>
+          <button type="submit" class="btn-login" id="reset-submit">重置密码</button>
+        </form>
+
+        <p class="signup-link"><a href="#" id="back-to-login">← 返回登录</a></p>
+      </div>
+    </div>
+
+  </div><!-- /.login-card -->
 </div>
 
 <div class="toast-container" id="toast-container"></div>

@@ -1,0 +1,197 @@
+/* ═══════════════════════════════════════
+   个人中心样式
+   ═══════════════════════════════════════ */
+
+.profile-guest {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: var(--text-muted);
+}
+.profile-guest-icon {
+  font-size: 3rem;
+  margin-bottom: 1rem;
+  opacity: 0.5;
+}
+.profile-guest p {
+  margin-bottom: 1.5rem;
+  font-size: 0.9rem;
+}
+.profile-login-btn {
+  display: inline-block;
+  padding: 0.7rem 2rem;
+  background: linear-gradient(135deg, var(--gold), #a07838);
+  color: #fff;
+  text-decoration: none;
+  border-radius: 24px;
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  transition: opacity 0.2s;
+}
+.profile-login-btn:hover { opacity: 0.9; }
+
+.profile-content {
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.profile-card {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+.profile-avatar-wrap {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.profile-avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold), #a07838);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2rem;
+  overflow: hidden;
+}
+.avatar-upload-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(0,0,0,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.25s;
+  cursor: pointer;
+}
+.profile-avatar-wrap:hover .avatar-upload-overlay {
+  opacity: 1;
+}
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.profile-info {
+  flex: 1;
+  min-width: 0;
+}
+.profile-nickname {
+  font-family: var(--serif);
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--text);
+  margin-bottom: 0.3rem;
+}
+.profile-email {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 0.2rem;
+}
+.profile-role {
+  display: inline-block;
+  font-size: 0.7rem;
+  padding: 0.15rem 0.6rem;
+  border-radius: 12px;
+  margin-bottom: 0.2rem;
+}
+.profile-role.admin {
+  background: linear-gradient(135deg, var(--gold), #a07838);
+  color: #fff;
+}
+.profile-role.user {
+  background: rgba(76,175,80,0.12);
+  color: #2e7d32;
+}
+.profile-joined {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-top: 0.3rem;
+}
+
+.profile-section {
+  padding: 1.5rem;
+  margin-bottom: 1rem;
+}
+.profile-section h3 {
+  font-family: var(--serif);
+  font-size: 0.95rem;
+  color: var(--text);
+  margin-bottom: 1rem;
+}
+.profile-form-row {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+.profile-form-row input {
+  flex: 1;
+  padding: 0.6rem 0.9rem;
+  background: rgba(255,255,255,0.5);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  color: var(--text);
+  outline: none;
+}
+[data-theme="dark"] .profile-form-row input {
+  background: rgba(40,40,46,0.5);
+}
+.profile-form-row input:focus {
+  border-color: var(--gold);
+}
+.profile-btn {
+  padding: 0.6rem 1.5rem;
+  background: linear-gradient(135deg, var(--gold), #a07838);
+  color: #fff;
+  border: none;
+  border-radius: 8px;
+  font-family: var(--sans);
+  font-size: 0.82rem;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  flex-shrink: 0;
+}
+.profile-btn:hover { opacity: 0.9; }
+.profile-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.profile-logout-btn {
+  padding: 0.7rem 2.5rem;
+  background: none;
+  border: 1px solid var(--color-error);
+  color: var(--color-error);
+  border-radius: 24px;
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.profile-logout-btn:hover {
+  background: var(--color-error);
+  color: #fff;
+}
+
+.glass-card {
+  background: var(--card-bg);
+  backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 768px) {
+  .profile-card {
+    flex-direction: column;
+    text-align: center;
+  }
+}

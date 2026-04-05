@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="静思日记 · 个人中心">
+  <title>我的 - 静思日记</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+  <link rel="stylesheet" href="/css/profile.css">
+</head>
+<body>
+<a href="#main-content" class="skip-link">跳到内容</a>
+<div id="bg-layer"></div>
+<div class="site-overlay"></div>
+
+<nav id="nav" role="navigation" aria-label="主导航">
+  <a href="/" class="nav-logo">静<span>思</span>日记</a>
+  <ul class="nav-menu">
+    <li><a href="/">首页</a></li>
+    <li><a href="/posts">日记</a></li>
+    <li><a href="/gallery">图片</a></li>
+    <li><a href="/videos">视频</a></li>
+    <li><a href="/music">音乐</a></li>
+    <li><a href="/profile">我的</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="theme-btn" id="theme-btn" aria-label="切换主题"></button>
+    <button class="hamburger" id="hamburger" aria-label="打开菜单"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+<div class="mobile-drawer" id="mobile-drawer">
+  <a href="/">首页</a>
+  <a href="/posts">日记</a>
+  <a href="/gallery">图片</a>
+  <a href="/videos">视频</a>
+  <a href="/music">音乐</a>
+  <a href="/profile">我的</a>
+</div>
+
+<div class="page-wrap" role="main" id="main-content">
+  <h1 class="page-title fade-in">我的</h1>
+  <p class="page-subtitle fade-in" id="greeting">个人中心</p>
+
+  <!-- 未登录状态 -->
+  <div class="profile-guest" id="guest-view">
+    <div class="profile-guest-icon">🔒</div>
+    <p>请先登录以查看个人中心</p>
+    <a href="/login" class="profile-login-btn">去登录</a>
+  </div>
+
+  <!-- 已登录状态 -->
+  <div class="profile-content" id="user-view" style="display:none">
+    <!-- 用户信息卡片 -->
+    <div class="profile-card glass-card fade-in">
+      <div class="profile-avatar-wrap">
+        <div class="profile-avatar" id="profile-avatar">👤</div>
+        <div class="avatar-upload-overlay" id="avatar-upload-overlay" title="点击更换头像">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        </div>
+        <input type="file" id="avatar-file-input" accept="image/*" style="display:none">
+      </div>
+      <div class="profile-info">
+        <div class="profile-nickname" id="profile-nickname">加载中…</div>
+        <div class="profile-email" id="profile-email"></div>
+        <div class="profile-role" id="profile-role"></div>
+        <div class="profile-joined" id="profile-joined"></div>
+      </div>
+    </div>
+
+    <!-- 修改昵称 -->
+    <div class="profile-section glass-card fade-in">
+      <h3>修改昵称</h3>
+      <div class="profile-form-row">
+        <input type="text" id="nickname-input" placeholder="输入新昵称" maxlength="30">
+        <button class="profile-btn" id="save-nickname-btn">保存</button>
+      </div>
+    </div>
+
+    <!-- 修改密码 -->
+    <div class="profile-section glass-card fade-in">
+      <h3>修改密码</h3>
+      <div class="profile-form-row">
+        <input type="password" id="old-password" placeholder="当前密码">
+      </div>
+      <div class="profile-form-row">
+        <input type="password" id="new-password" placeholder="新密码（至少 6 位）">
+      </div>
+      <div class="profile-form-row">
+        <input type="password" id="confirm-password" placeholder="确认新密码">
+      </div>
+      <button class="profile-btn" id="save-password-btn">修改密码</button>
+    </div>
+
+    <!-- 退出登录 -->
+    <div class="profile-section fade-in" style="text-align:center;margin-top:2rem">
+      <button class="profile-logout-btn" id="logout-btn">退出登录</button>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <div class="footer-logo">静思日记</div>
+  <div class="footer-copy">© 2026 林晓雨 · 用文字丈量世界</div>
+</footer>
+
+<div class="toast-container" id="toast-container"></div>
+<script src="/js/app.js"></script>
+<script src="/js/profile.js"></script>
+</body>
+</html>

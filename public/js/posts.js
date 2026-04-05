@@ -2,7 +2,7 @@
    文章列表页 JS（含搜索高亮 + 建议）
    ═══════════════════════════════════════ */
 (function () {
-  var page = 1, limit = 8, currentTag = '', searchQuery = '';
+  var page = 1, limit = 10, currentTag = '', searchQuery = '';
   var suggestBox = null;
 
   // ── URL 状态同步 ──
